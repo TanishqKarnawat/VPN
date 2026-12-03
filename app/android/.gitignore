@@ -1,8 +1,7 @@
-gradle-wrapper.jar
 /.gradle
 /captures/
-/gradlew
-/gradlew.bat
+app/libs/*.aar
+app/libs/*.jar
 /local.properties
 GeneratedPluginRegistrant.java
 .cxx/

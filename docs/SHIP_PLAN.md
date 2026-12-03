@@ -9,15 +9,14 @@ Ordered runbook. Phase 1 is the critical path; phases 2–4 can start in paralle
 
 ## Phase 1 — Core bridge (the only blocker)
 
-> **Status (2026-12-03):** the code is written and reviewed against the two
-> reference clients. Dart side done (core.dart / core_desktop.dart /
-> core_setup.dart, real desktop speedtest backend). Android sources done
-> (`app/native/android/`), iOS sources done (`app/native/ios/`). What blocks a
-> connect is now purely builds + hardware:
+> **Status (2026-12-04):** Android APK builds and its native VPN service
+> connects and disconnects on a real Android 16 phone. Dart and desktop core
+> bridges are implemented. iOS sources are drafted but need a Mac and Apple
+> signing for integration. Remaining validation:
 > 1. Desktop: install a sing-box 1.14.x binary (or drop it into
 >    `<appSupport>/core/`) → `flutter run` on Windows/Linux connects.
-> 2. Android: run the gomobile recipe (PLATFORM_CORE.md) to produce
->    `libbox.aar`, follow `app/native/android/INTEGRATION.md`, run on a device.
+> 2. Android: verify a real proxy feed and DNS-only on a network that allows
+>    authenticated DoH to `1.1.1.1`; then test rotation and backgrounding.
 > 3. iOS: needs a Mac (xcframework + Xcode) — `app/native/ios/INTEGRATION.md`.
 
 1. **Android first**: build `libbox` AAR with gomobile following `SagerNet/sing-box-for-android`: `VpnService` + `LoopbackDetector`, permission dialog, `start/stop` service commands bridged to our `CoreController` seam. `sing-box-for-apple` is the reference for iOS (`goyun`/Network Extension, needs Apple Developer account).

@@ -47,3 +47,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    implementation(files("libs/libbox.aar"))
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+}

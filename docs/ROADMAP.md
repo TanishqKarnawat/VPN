@@ -33,7 +33,8 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 
 ## M2 — Android
 
-- [x] Core service sources (M2 code, 2026-12-03): `StrataCoreService.kt` (foreground VpnService implementing libbox `PlatformInterface` + `CommandServerHandler`, CommandClient stats at 1 Hz), `MainActivity.kt` (channels + VPN consent folded into start), `LocalResolver.kt`, `DefaultNetworkMonitor.kt`, manifest/gradle snippets — `app/native/android/`, wiring steps in its INTEGRATION.md. Needs the gomobile-built `libbox.aar` and a device run (acceptance below still open).
+- [x] Android runner and core service wired (2026-12-04): libbox v1.14.7 AAR built for all Android ABIs, debug APK built and installed on an Android 16 phone. VPN consent, TUN connect, IP reachability, and disconnect passed. The AAR build is reproducible with `scripts/build_android_libbox.ps1`.
+- [ ] Validate DNS-only on a network that permits authenticated Cloudflare DoH, and connect through a real proxy feed. The test network returned a certificate for `172.16.12.1` when contacting `1.1.1.1`.
 - [ ] Always-on VPN + kill-switch notes in settings; per-app split tunneling groundwork.
 - Acceptance: APK installs, connects over the feed, survives rotation/backgrounding; Play-policy-compliant foreground service types.
 

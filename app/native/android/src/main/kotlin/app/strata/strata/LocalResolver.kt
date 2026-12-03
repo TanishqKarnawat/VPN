@@ -14,11 +14,11 @@ import io.nekohasekai.libbox.LocalDNSTransport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.suspendCoroutine
 import java.net.InetAddress
 import java.net.UnknownHostException
 import java.util.concurrent.CancellationException
 import kotlin.coroutines.Continuation
+import kotlin.coroutines.suspendCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 

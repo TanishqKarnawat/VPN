@@ -43,6 +43,7 @@ import io.nekohasekai.libbox.OutboundGroupIterator
 import io.nekohasekai.libbox.OverrideOptions
 import io.nekohasekai.libbox.PlatformInterface
 import io.nekohasekai.libbox.RoutePrefix
+import io.nekohasekai.libbox.SetupOptions
 import io.nekohasekai.libbox.StatusMessage
 import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.SystemProxyStatus
@@ -67,6 +68,7 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
         private const val TAG = "StrataCoreService"
         private const val NOTIFICATION_ID = 1
         private const val CHANNEL_ID = "core"
+        private val ansiEscape = Regex("\u001B\\[[0-9;]*[A-Za-z]")
 
         /// Same-process bridge to the Flutter EventChannel. The sink belongs
         /// to the platform (main) thread — every emit posts through [main].
@@ -156,6 +158,13 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
         configPath = path
         emitStatus("connecting")
         try {
+            val setup = SetupOptions().apply {
+                basePath = filesDir.absolutePath
+                workingPath = filesDir.absolutePath
+                tempPath = cacheDir.absolutePath
+                crashReportSource = "android"
+            }
+            Libbox.setup(setup)
             DefaultNetworkMonitor.start(this)
             val content = File(path).readText()
             val server = CommandServer(this, this)
@@ -186,7 +195,7 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
     private fun cleanupCore() {
         runCatching { tunFd?.close() }
         tunFd = null
-        runCatching { commandClient?.close() }
+        runCatching { commandClient?.disconnect() }
         commandClient = null
         runCatching { commandServer?.close() }
         commandServer = null
@@ -215,8 +224,7 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
             startForeground(
                 NOTIFICATION_ID,
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED or
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
             )
         } else {
             startForeground(NOTIFICATION_ID, notification)
@@ -255,7 +263,14 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
             runCatching {
                 while (list.hasNext()) {
                     val entry = list.next() ?: continue
-                    emitLog(entry.level, entry.message ?: "")
+                    val level = when (entry.level) {
+                        0, 1, 2 -> "error"
+                        3 -> "warn"
+                        5 -> "debug"
+                        6 -> "trace"
+                        else -> "info"
+                    }
+                    emitLog(level, entry.message.orEmpty().replace(ansiEscape, ""))
                 }
             }
         }
@@ -268,6 +283,8 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
         }
 
         override fun writeGroups(message: OutboundGroupIterator?) {}
+
+        override fun writeOutbounds(message: io.nekohasekai.libbox.OutboundGroupItemIterator?) {}
 
         override fun initializeClashMode(modeList: StringIterator, currentMode: String) {}
 
@@ -302,6 +319,14 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
     override fun writeDebugMessage(message: String?) {
         Log.d("sing-box", message ?: "")
     }
+
+    override fun connectSSHAgent(): Int = error("SSH agent is unavailable")
+
+    override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus()
+
+    override fun setSystemProxyEnabled(enabled: Boolean) {}
+
+    override fun triggerNativeCrash() {}
 
     // ---- PlatformInterface ------------------------------------------------------
 
@@ -410,8 +435,6 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
         return pfd.fd
     }
 
-    override fun useProcFS(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
-
     override fun findConnectionOwner(
         ipProtocol: Int,
         sourceAddress: String,
@@ -496,19 +519,38 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
 
     override fun localDNSTransport(): LocalDNSTransport = LocalResolver
 
-    override fun systemCertificates(): StringIterator {
-        val certs = mutableListOf<String>()
-        val keyStore = KeyStore.getInstance("AndroidCAStore")
-        keyStore.load(null, null)
-        val aliases = keyStore.aliases()
-        while (aliases.hasMoreElements()) {
-            // an alias can hold a key and no certificate
-            val cert = keyStore.getCertificate(aliases.nextElement()) ?: continue
-            val encoded = android.util.Base64.encode(cert.encoded, android.util.Base64.DEFAULT)
-            certs.add("-----BEGIN CERTIFICATE-----\n$encoded\n-----END CERTIFICATE-----")
-        }
-        return StringArray(certs.iterator())
-    }
+    override fun checkPlatformShell() {}
+
+    override fun usePlatformShell(): Boolean = false
+
+    override fun lookupSFTPServer(): String = ""
+
+    override fun lookupUser(username: String): io.nekohasekai.libbox.PlatformUser =
+        error("Platform shell is unavailable")
+
+    override fun openShellSession(
+        user: io.nekohasekai.libbox.PlatformUser,
+        command: String,
+        environ: StringIterator,
+        term: String,
+        rows: Int,
+        cols: Int,
+    ): io.nekohasekai.libbox.ShellSession = error("Platform shell is unavailable")
+
+    override fun readSystemSSHHostKey(): String = ""
+
+    override fun usePlatformBridge(): Boolean = false
+
+    override fun createBridge(options: io.nekohasekai.libbox.BridgeOptions): io.nekohasekai.libbox.BridgeSession =
+        error("Platform bridge is unavailable")
+
+    override fun startNeighborMonitor(listener: io.nekohasekai.libbox.NeighborUpdateListener) {}
+
+    override fun closeNeighborMonitor(listener: io.nekohasekai.libbox.NeighborUpdateListener) {}
+
+    override fun registerMyInterface(name: String) {}
+
+    override fun tailscaleHostname(): String = ""
 
     override fun sendNotification(notification: io.nekohasekai.libbox.Notification) {
         // libbox wants to own a second notification for live speed; the

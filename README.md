@@ -2,7 +2,7 @@
 
 A cross-platform proxy client that combines the useful parts of Hiddify, Singcast, the official sing-box clients and Kumo into **one** open-source app, written from scratch — no forks, no copied code.
 
-**Status: M1 done except on-device validation (2026-12-03).** UI, parser, config builder, core bridges (desktop child-process core + Android/iOS native sources), stable node tags, auto-update timer, system-proxy control — all implemented. The config builder targets the **sing-box 1.14 schema** (migrated 2026-12-03, validated against 1.14.7 with `sing-box check` plus a live Reality connection — the 1.12+ typed DNS servers, `default_domain_resolver`, and the eager credential validation that drops malformed UUIDs/REALITY keys instead of failing the whole config). Verified: **selfcheck all green** (`scripts/selfcheck.dart`) · format/`flutter analyze --fatal-infos`/`flutter test` run in CI on every push. What remains is machines: `flutter create` on a real box, a sing-box binary, and the libbox builds — see the Quickstart and docs/ROADMAP.md.
+**Status (2026-12-04):** The Android native VPN service is wired into the Flutter runner. A debug APK connected and disconnected on an Android 16 phone, and Android reported a validated VPN. A generated libbox AAR is required for local Android builds; `scripts/build_android_libbox.ps1` builds it. A real proxy feed, DNS-only on a network that permits authenticated Cloudflare DoH, and rotation/background tests remain. iOS/macOS integration needs a Mac and Apple signing. See docs/ROADMAP.md.
 
 ---
 
@@ -48,7 +48,10 @@ flutter run -d windows  # uses the installed sing-box core on Windows
 To run the **real desktop core** (M1), put a sing-box 1.14.x binary on your
 PATH (or set `STRATA_SINGBOX_BIN`) — the connect button then spawns the real
 process, and the speed test uses ephemeral cores: [releases](https://github.com/SagerNet/sing-box/releases).
-Android/iOS need the libbox builds — `app/native/*/INTEGRATION.md`.
+For Android, run `./scripts/build_android_libbox.ps1` from the repository root,
+then `flutter build apk --debug` from `app/`. See
+`app/native/android/INTEGRATION.md`. iOS needs the xcframework and extension
+setup in `app/native/ios/INTEGRATION.md`.
 
 CI (`.github/workflows/ci.yml`) runs format-check, `flutter analyze --fatal-infos` and `flutter test` on every push.
 

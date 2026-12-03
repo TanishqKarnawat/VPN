@@ -1,5 +1,116 @@
+// Strata — Flutter ↔ core channels (Android side).
+//
+// Implements the `strata.core` MethodChannel and the `strata.core/events`
+// EventChannel that NativeProxyCore (app/lib/core.dart) speaks; the contract
+// is docs/PLATFORM_CORE.md. The VPN permission consent is folded into the
+// first `start` call so the Dart side needs no extra prepare step.
+//
+// Drop-in for the runner file `flutter create` generates at
+// android/app/src/main/kotlin/<applicationId>/MainActivity.kt — keep the
+// package line in sync with your applicationId.
 package app.strata.strata
 
+import android.app.Activity
+import android.content.Intent
+import android.net.VpnService
+import android.os.Build
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+
+    private var pendingPrepare: MethodChannel.Result? = null
+
+    /// Config of a start that is waiting for the user to grant VPN permission.
+    private var pendingStartConfigPath: String? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        MethodChannel(messenger, "strata.core").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> {
+                    val config = call.argument<String>("config")
+                    if (config.isNullOrEmpty()) {
+                        result.error("invalid-args", "missing config", null)
+                    } else {
+                        startCore(config)
+                        result.success(null)
+                    }
+                }
+                "stop" -> {
+                    startService(
+                        Intent(this, StrataCoreService::class.java)
+                            .setAction(StrataCoreService.ACTION_STOP),
+                    )
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        EventChannel(messenger, "strata.core/events").setStreamHandler(
+            object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                    // The service pushes through this sink; replay the current
+                    // status so a listener joining mid-connection is in sync.
+                    StrataCoreService.eventSink = events
+                    StrataCoreService.emitStatus(StrataCoreService.currentStatusName)
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    StrataCoreService.eventSink = null
+                }
+            },
+        )
+    }
+
+    /// Writes the config to cache and starts the foreground core service,
+    /// showing the system VPN consent dialog first if it is not granted yet.
+    private fun startCore(config: String) {
+        val configFile = File(cacheDir, "strata-core.json")
+        configFile.writeText(config)
+        val consent = VpnService.prepare(this)
+        if (consent != null) {
+            pendingStartConfigPath = configFile.absolutePath
+            try {
+                startActivityForResult(consent, REQUEST_VPN_PERMISSION)
+            } catch (e: Exception) {
+                pendingStartConfigPath = null
+                StrataCoreService.emitLog("error", "VPN permission dialog failed: ${e.message}")
+                StrataCoreService.emitStatus("error")
+            }
+            return
+        }
+        launchCoreService(configFile.absolutePath)
+    }
+
+    private fun launchCoreService(configPath: String) {
+        val intent = Intent(this, StrataCoreService::class.java)
+            .setAction(StrataCoreService.ACTION_START)
+            .putExtra(StrataCoreService.EXTRA_CONFIG_PATH, configPath)
+        ContextCompat.startForegroundService(this, intent)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_VPN_PERMISSION) return
+        val path = pendingStartConfigPath
+        pendingStartConfigPath = null
+        if (resultCode == Activity.RESULT_OK && path != null) {
+            launchCoreService(path)
+        } else {
+            StrataCoreService.emitLog("warn", "VPN permission denied")
+            StrataCoreService.emitStatus("disconnected")
+        }
+    }
+
+    companion object {
+        private const val REQUEST_VPN_PERMISSION = 4711
+    }
+}

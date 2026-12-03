@@ -7,13 +7,13 @@ The UI talks to exactly one contract (defined in `app/lib/core.dart`); each plat
 | `strata.core` (MethodChannel) | UI → native | `start {config}`, `stop` |
 | `strata.core/events` (EventChannel) | native → UI | `{type:'status', value:'connecting'|'connected'|'disconnecting'|'disconnected'|'error'}`, `{type:'stats', up, down, connections, uptime}`, `{type:'log', level, message}` |
 
-> **Status (2026-12-03, M1/M2/M3 code written):** the Dart side is complete —
+> **Status (2026-12-04):** the Dart side is complete —
 > `createCore()` (core_setup.dart) picks `ProcessCore` (desktop, core_desktop.dart) /
 > `NativeProxyCore` (mobile) / `LoopbackProxyCore` (`--dart-define=STRATA_CORE=loopback`).
-> The Android service, iOS extension and their wiring guides live in
-> `app/native/android/` and `app/native/ios/`. What remains is the per-machine
-> builds (libbox.aar / Libbox.xcframework / a sing-box binary on desktop) and
-> on-device validation — the build recipes below are exactly what to run.
+> The Android service is wired into `app/android` and its VPN start/stop flow
+> passed a real Android 16 device test. The iOS extension remains in
+> `app/native/ios/` pending a Mac, Xcode and device signing. Desktop needs a
+> sing-box binary at runtime.
 
 Start with `LoopbackProxyCore`; `createCore()` now picks the implementation
 per platform automatically.
@@ -26,33 +26,19 @@ bundled core on 1.14.x — the 1.12 DNS rework changed the server format and
 
 ## Android — libbox in a VpnService (milestone M2)
 
-> **Implemented:** `app/native/android/` — `StrataCoreService.kt` (foreground
+> **Implemented:** `app/android/` — `StrataCoreService.kt` (foreground
 > `VpnService` implementing `libbox.PlatformInterface` + `CommandServerHandler`,
 > a `CommandClient` pushing status/stats/log onto `strata.core/events` at 1 Hz),
 > `MainActivity.kt` (channels + VPN consent), `LocalResolver.kt`,
-> `DefaultNetworkMonitor.kt`, manifest + gradle snippets, and INTEGRATION.md with
-> the drop-into-`flutter create` steps.
+> `DefaultNetworkMonitor.kt`, manifest and Gradle integration. The AAR build
+> script and instructions are in `scripts/build_android_libbox.ps1` and
+> `app/native/android/INTEGRATION.md`.
 >
 > Reference implementation (source provided by the user, 2026-12-02): `SagerNet/sing-box-for-android` — `app/src/main/java/io/nekohasekai/sfa/bg/BoxService.kt` shows the exact pattern the service mirrors; Kumo's `BoxVpnService.kt` served as the second reference for the Flutter-facing wiring.
 
-1. Build the AAR from upstream source (no fork — this is how the official client ships too):
-
-```bash
-go install golang.org/x/mobile/cmd/gomobile@latest
-go install golang.org/x/mobile/cmd/gobind@latest
-gomobile init
-git clone --depth 1 --branch v1.14.7 https://github.com/SagerNet/sing-box
-cd sing-box
-gomobile bind -v -target android -androidapi 24 -o libbox.aar ./experimental/libbox
-```
-
-2. Drop `libbox.aar` into `app/android/app/libs/` and add to `app/android/app/build.gradle`:
-
-```gradle
-dependencies { implementation files('libs/libbox.aar') }
-```
-
-3. Write `CoreService.kt`: a foreground `VpnService` that constructs `libbox.Box` from the config JSON received over the MethodChannel, sets up the TUN via `libbox`'s Android integration, and emits status/stats/log events on the EventChannel. ~200 lines; declare `android.permission.VPN_SERVICE` + foreground service types in the manifest.
+Build `libbox.aar` with `scripts/build_android_libbox.ps1`, then run
+`flutter build apk --debug` from `app/`. The script pins the SagerNet gomobile
+fork and builds all four Android ABIs. The AAR is ignored by Git.
 
 ## iOS / macOS — libbox in the Network Extension (milestone M3)
 
