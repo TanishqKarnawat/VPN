@@ -1,0 +1,27 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - windows/**
+    - macos/**
+    - linux/**
+  language:
+    strict-casts: true
+  errors:
+    # Flutter 3.47+ deprecates package:flutter/material.dart in favor of the
+    # material_ui package split. That migration is NOT a mechanical import
+    # swap (material_ui no longer re-exports Color/BuildContext/Theme —
+    # ~1000 breakages across this codebase); it is tracked as M5 work in
+    # docs/ROADMAP.md. The classic import keeps working on the stable
+    # channel, so keep it and silence this single deprecation until then.
+    deprecated_member_use: ignore
+
+linter:
+  rules:
+    # Relative imports keep the pure-Dart core (models/parser/config) runnable
+    # outside the Flutter package, e.g. scripts/selfcheck.dart.
+    always_use_package_imports: false
+    prefer_relative_imports: true

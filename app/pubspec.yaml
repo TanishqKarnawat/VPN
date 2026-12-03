@@ -1,0 +1,36 @@
+name: strata
+description: "Strata - a cross-platform proxy client built on a sing-box core. Not affiliated with Hiddify, Singcast, sing-box or Kumo."
+publish_to: "none"
+version: 0.1.0
+
+environment:
+  # Dart 3.6 = Flutter 3.27 (first stable with DialogThemeData; digit
+  # separators also need 3.6). CI builds on the current stable channel.
+  sdk: ">=3.6.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Two dependencies on purpose. shared_preferences for state persistence;
+  # yaml (first-party) for Clash profile import. Subscription fetch + latency
+  # tests use dart:io, state is ChangeNotifier. See docs/ARCHITECTURE.md.
+  shared_preferences: ^2.3.2
+  yaml: ^3.1.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+
+  # Optional but recommended: bundle a mono font so node addresses, ports,
+  # latencies and logs render in true monospace. Drop the .ttf files in
+  # app/assets/fonts/ and uncomment.
+  # fonts:
+  #   - family: RobotoMono
+  #     fonts:
+  #       - asset: assets/fonts/RobotoMono-Regular.ttf
+  #       - asset: assets/fonts/RobotoMono-Medium.ttf
+  #         weight: 500

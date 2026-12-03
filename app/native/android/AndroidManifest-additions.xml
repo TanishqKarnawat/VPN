@@ -1,0 +1,25 @@
+<!-- Strata Android additions — merge into android/app/src/main/AndroidManifest.xml
+     (created by `flutter create`). Place <uses-permission> entries next to the
+     existing ones, the <service> inside <application>. -->
+
+<uses-permission android:name="android.permission.INTERNET" />
+<!-- The flutter create template already has INTERNET; these are the VPN ones. -->
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+<service
+    android:name=".StrataCoreService"
+    android:exported="false"
+    android:foregroundServiceType="systemExempted|specialUse"
+    android:permission="android.permission.BIND_VPN_SERVICE">
+    <intent-filter>
+        <action android:name="android.net.VpnService" />
+    </intent-filter>
+    <!-- Required for the "specialUse" foreground type on Android 14+. -->
+    <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="VPN connection (sing-box core)" />
+</service>

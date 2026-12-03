@@ -1,0 +1,63 @@
+# Roadmap
+
+## M0 — scaffold (done, this repo)
+
+- [x] Pure-Dart core: models, parser (vless/vmess/trojan/ss, panel headers, base64 bodies, dedupe), sing-box 1.14 config builder (selector/urltest/TUN/mixed/DNS/route/REALITY+uTLS — migrated from 1.11 on 2026-12-03, validated against 1.14.7), 32-way latency tester.
+- [x] Full Flutter UI: Home/Nodes/Feeds/Logs/Settings, dark+light themes, loopback core.
+- [x] Manual entry: share-link paste (with clipboard), per-protocol setup form, subscription URL — merged node list.
+- [x] Unblocker chain (Hiddify-style): WARP (register in-app / paste wgcf / Warp+ license), Warp-only, Psiphon-through-SOCKS chain via `detour`.
+- [x] 1.1.1.1 DNS-only mode: DoH `https://1.1.1.1/dns-query` + hijack-dns TUN interception, traffic stays direct, no node required.
+- [x] Full protocol set: TUIC, Hysteria2 (+hy2, salamander obfs), AnyTLS, WireGuard (addresses/reserved/MTU), SSH (password + private key), SOCKS5 — links, Clash YAML, sing-box JSON, outbound generation and share-link export round-trips.
+- [x] Clash YAML + sing-box JSON profile import (the panel formats Hiddify/Kumo/singcast accept).
+- [x] Throughput speedtest + Auto selection by speed: ping-prefilter → capped download test → Mb/s badges + "Fastest by speed" sort; Auto selection modes Ping / Speed / Hybrid (the gap in Hiddify and every other client).
+- [x] Subscription User-Agent override (singcast's trick) — Settings → Subscriptions.
+- [x] Real download backend for the speedtest (M1 code): `EphemeralCoreSpeedTestBackend` spawns an ephemeral sing-box child process per candidate (`buildNodeTestConfig`) and downloads through it on desktop; the libbox path replaces it when the mobile bridge is built.
+- [x] Routing groundwork: ad-block + region bypass (ir/cn/ru) remote rule-sets, private-IPs direct; share-link export round-trip.
+- [x] Tests: parser + config suites (flutter test) and a framework-free self-check; CI (format, analyze --fatal-infos, test).
+- [x] Docs: architecture, platform core recipes, design system, feature matrix.
+
+## M1 — desktop MVP (Windows/Linux/macOS)
+
+Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
+
+- [x] Desktop core bridge (M1 code, 2026-12-03): `ProcessCore` (core_desktop.dart) locates the sing-box binary (env `STRATA_SINGBOX_BIN` → bundled → PATH → known dirs), runs `sing-box run -c …`, pipes stdout/stderr into the log stream, polls the Clash API for 1 Hz stats; `createCore()` (core_setup.dart) picks ProcessCore on desktop / NativeProxyCore on mobile / loopback via `--dart-define=STRATA_CORE=loopback`.
+- [x] Stable outbound tags (2026-12-03): `name#id8` — FNV-1a of the node id via `config.outboundTagFor(node)`. Selection survives name collisions and subscription reshuffles (the old dedupe gave the bare name to whichever node came first in the list).
+- [x] System-proxy toggle sets the OS proxy for real (2026-12-03, `lib/system_proxy.dart`): Windows registry (ProxyEnable/ProxyServer + LAN override), macOS `networksetup` per network service, GNOME `gsettings`. Applied on connect when TUN is off; restored on disconnect **and** on core crash — the OS proxy never keeps pointing at a dead inbound.
+- [ ] TUN with privilege story per OS (elevate prompt / setcap / defer to M3 on macOS).
+- [x] Auto-update subscriptions on a timer (`settings.autoUpdateMinutes`, 0 disables; restarted on settings change, cancelled on dispose).
+- Acceptance: connect through the real feed on all three OSes; stats tick; crash of core never takes UI down; restart reconnects.
+
+## M2 — Android
+
+- [x] Core service sources (M2 code, 2026-12-03): `StrataCoreService.kt` (foreground VpnService implementing libbox `PlatformInterface` + `CommandServerHandler`, CommandClient stats at 1 Hz), `MainActivity.kt` (channels + VPN consent folded into start), `LocalResolver.kt`, `DefaultNetworkMonitor.kt`, manifest/gradle snippets — `app/native/android/`, wiring steps in its INTEGRATION.md. Needs the gomobile-built `libbox.aar` and a device run (acceptance below still open).
+- [ ] Always-on VPN + kill-switch notes in settings; per-app split tunneling groundwork.
+- Acceptance: APK installs, connects over the feed, survives rotation/backgrounding; Play-policy-compliant foreground service types.
+
+## M3 — iOS + macOS (Network Extension)
+
+- [x] PacketTunnelProvider sources (M3 code, 2026-12-03): `app/native/ios/PacketTunnelProvider.swift` (LibboxSetup → CommandServer → startOrReloadService; NEPacketTunnelNetworkSettings TUN) + INTEGRATION.md with the runner-side NETunnelProviderManager channel sketch. Needs the xcframework build, entitlements and a device run.
+- [ ] macOS: menu-bar quick connect (TUN via helper or system-proxy mode).
+- Acceptance: TestFlight build connects; App Store VPN declaration prepared.
+
+## M4 — power features
+
+- [x] Protocols: TUIC, Hysteria2, WireGuard — shipped in M0 (parser + builder cover TUIC, Hysteria2, AnyTLS, WireGuard, SSH, SOCKS5; sing-box supports all three natively).
+- [x] Routing rules groundwork shipped in M0 (ad-block + region bypass via rule-sets).
+- [ ] Full per-domain/IP rules editor — persist in SQLite (drift), not SharedPreferences.
+- [x] Clipboard link import + share-link export (done in M0).
+- [ ] Per-app proxy lists (Android first), QR scan import (camera plugin).
+- [x] Clash-API dashboard tab (2026-12-03): `lib/clash_api.dart` (pure-Dart REST client — connections snapshot + close-one/close-all, fail-soft while the core is down) and the **Live** tab (per-connection table at 1 Hz: host, network, rule → outbound chain, per-conn up/down, age). Fifth destination between Feeds and Logs; exercised by selfcheck against a loopback HTTP server.
+
+## M5 — release engineering
+
+- [ ] CI matrix builds (APK, App Store bundle w/ signing, Windows installer w/ wintun.dll, Linux AppImage/deb, macOS notarized dmg).
+- [ ] Crash reporting that respects privacy (opt-in, self-hosted).
+- [ ] Migrate `package:flutter/material.dart` → `package:material_ui/material_ui.dart` (deprecated after Flutter 3.47; NOT a mechanical swap — material_ui stops re-exporting `Color`/`BuildContext`/`Theme`, ~1000 breakages). Suppressed via one documented lint until then.
+- [x] Rename pass: **Strata** (decided 2026-12-03) — package `strata`, channels `strata.core*`, docs updated.
+
+## Standing constraints (every milestone)
+
+- No forks, no copied UI/core code; upstream deps bump by version.
+- GPL-3.0 stays; every bundled binary keeps its license file.
+- Subscription URLs/credentials never enter the repo or logs (log filter masks `vless://…@` userinfo).
+- The [DESIGN.md](DESIGN.md) checklist gates every UI PR.

@@ -1,0 +1,7 @@
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Secrets — subscription URLs contain credentials. Never commit them.
+.env
+*.env

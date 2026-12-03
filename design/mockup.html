@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strata — UI direction preview (static)</title>
+<style>
+  :root {
+    --bg: #F6F5F2; --surface: #FFFFFF; --elev: #EFF0EC; --hair: #E4E2DC;
+    --text: #212529; --muted: #6C757D; --accent: #9A6D00; --ok: #1E7B4F; --err: #B3261E;
+    --dbg: #0F1215; --dsurface: #151A1E; --delev: #1C2227; --dhair: #262D33;
+    --dtext: #E8EAED; --dmuted: #8D979F; --daccent: #E2B341; --dok: #4EC98B; --derr: #E5645A;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 14px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 32px 16px 48px;
+  }
+  header { max-width: 1080px; margin: 0 auto 8px; }
+  header h1 { font-size: 20px; letter-spacing: -0.3px; }
+  header p { color: var(--muted); margin-top: 6px; max-width: 640px; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .frames { max-width: 1080px; margin: 24px auto 0; display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; }
+  .frame { width: 320px; background: var(--dbg); border: 1px solid var(--dhair); border-radius: 18px; overflow: hidden; }
+  .frame > .cap { padding: 10px 14px; font-size: 12px; color: var(--muted); background: var(--surface); border-top: 1px solid var(--hair); }
+  .screen { background: var(--dbg); color: var(--dtext); height: 560px; display: flex; flex-direction: column; }
+  .appbar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
+  .appbar .title { font-size: 16px; font-weight: 600; letter-spacing: -0.2px; }
+  .appbar svg { width: 18px; height: 18px; stroke: var(--dmuted); }
+  .appbar .spacer { flex: 1; }
+  .content { flex: 1; overflow: hidden; padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 12px; }
+  .panel { background: var(--dsurface); border: 1px solid var(--dhair); border-radius: 12px; padding: 14px; }
+  .panel.tight { padding: 4px 8px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .state { font-size: 15px; font-weight: 600; }
+  .sub { font-size: 12.5px; color: var(--dmuted); margin-top: 8px; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 10px;
+         background: var(--daccent); color: #171003; font-weight: 600; font-size: 15px; }
+  .btn svg { width: 20px; height: 20px; }
+  .badge { width: 34px; height: 24px; border-radius: 6px; background: var(--delev); color: var(--dtext);
+           font-size: 11px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .node-sub { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: rgba(232,234,237,.55); margin-top: 2px; }
+  .cells { display: flex; gap: 8px; }
+  .cell { flex: 1; background: var(--dsurface); border: 1px solid var(--dhair); border-radius: 12px; padding: 10px 12px; }
+  .cell .k { font-size: 11px; font-weight: 600; letter-spacing: .8px; color: var(--dmuted); }
+  .cell .v { font-family: ui-monospace, Menlo, monospace; font-size: 14px; margin-top: 4px; }
+  .logline { display: flex; gap: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding: 3px 0; }
+  .logline .t { color: rgba(232,234,237,.35); flex: none; }
+  .logline.err .m { color: var(--derr); }
+  .logline .m { color: rgba(232,234,237,.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .search { display: flex; align-items: center; gap: 8px; background: var(--dsurface); border: 1px solid var(--dhair);
+            border-radius: 10px; padding: 10px 12px; color: var(--dmuted); font-size: 13px; }
+  .search svg { width: 16px; height: 16px; stroke: var(--dmuted); }
+  .count { font-size: 12.5px; color: var(--dmuted); margin: -4px 4px 0; }
+  .nrow { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid var(--dhair); }
+  .nrow:last-child { border-bottom: 0; }
+  .nrow .nm { flex: 1; min-width: 0; }
+  .nrow .nm b { display: block; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lat { font-family: ui-monospace, Menlo, monospace; font-size: 12px; flex: none; }
+  .label { font-size: 11px; font-weight: 600; letter-spacing: .8px; color: var(--dmuted); margin: 4px 4px -4px; }
+  .setrow { display: flex; align-items: center; gap: 12px; padding: 11px 8px; border-bottom: 1px solid var(--dhair); }
+  .setrow:last-child { border-bottom: 0; }
+  .setrow .t { flex: 1; font-size: 14.5px; }
+  .setrow .s { display: block; font-size: 12px; color: var(--dmuted); margin-top: 2px; }
+  .sw { width: 34px; height: 20px; border-radius: 10px; position: relative; flex: none; background: var(--dhair); }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--dmuted); }
+  .sw.on { background: var(--daccent); }
+  .sw.on::after { left: 16px; background: #171003; }
+  .tokens { max-width: 1080px; margin: 32px auto 0; background: var(--surface); border: 1px solid var(--hair); border-radius: 12px; padding: 16px; }
+  .tokens h2 { font-size: 13px; letter-spacing: .8px; color: var(--muted); margin-bottom: 12px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+  .swatch { width: 120px; border: 1px solid var(--hair); border-radius: 8px; overflow: hidden; }
+  .swatch .c { height: 40px; }
+  .swatch .n { padding: 6px 8px; font-size: 11px; color: var(--muted); }
+  @media (max-width: 640px) { body { padding: 20px 12px 32px; } .frame { width: 100%; max-width: 340px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Strata — UI direction preview</h1>
+  <p>Static mock of three screens using the exact tokens from <span class="mono">docs/DESIGN.md</span> (dark theme). Flat panels, 1&nbsp;px hairlines, one amber accent, monospace where machines speak. The real implementation is Flutter (<span class="mono">app/lib/</span>).</p>
+</header>
+
+<div class="frames">
+
+  <!-- HOME -->
+  <div class="frame">
+    <div class="screen">
+      <div class="appbar"><span class="title">Strata</span><span class="spacer"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>
+      </div>
+      <div class="content">
+        <div class="panel">
+          <div class="row">
+            <span class="dot" style="background:var(--dhair)"></span>
+            <span class="state">Disconnected</span><span class="spacer"></span>
+            <span class="mono" style="font-size:13px;color:rgba(232,234,237,.78)">--:--:--</span>
+          </div>
+          <div class="sub">GitHub | Tanishq Karnawat · 5,665 nodes</div>
+        </div>
+        <div class="btn">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>
+          Connect
+        </div>
+        <div class="panel tight">
+          <div class="row" style="padding:8px">
+            <span class="badge mono">VL</span>
+            <span class="nm" style="flex:1;min-width:0">
+              <b style="font-size:14px;font-weight:600">Tanishq Karnawat - 0001</b>
+              <span class="node-sub">203.0.113.10:443</span>
+            </span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="#8D979F" stroke-width="1.8" style="width:18px;height:18px"><path d="M9 6l6 6-6 6"/></svg>
+          </div>
+        </div>
+        <div class="cells">
+          <div class="cell"><div class="k">DOWN</div><div class="v">0 B</div></div>
+          <div class="cell"><div class="k">UP</div><div class="v">0 B</div></div>
+          <div class="cell"><div class="k">CONNS</div><div class="v">0</div></div>
+        </div>
+        <div class="label" style="margin-top:6px">RECENT ACTIVITY</div>
+        <div class="panel tight" style="padding:10px 12px">
+          <div class="logline"><span class="t">15:22:04</span><span class="m">fetched 5665 nodes from GitHub | Tanishq Karnawat</span></div>
+          <div class="logline"><span class="t">15:22:04</span><span class="m">profile added: Primary</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Home — the only big control is Connect; state, feed, node, stats.</div>
+  </div>
+
+  <!-- NODES -->
+  <div class="frame">
+    <div class="screen">
+      <div class="appbar"><span class="title">Nodes</span><span class="spacer"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6"><path d="M4 17l4-8 4 6 3-4 5 6"/><path d="M12 5v1M12 3v1"/></svg>
+      </div>
+      <div class="content">
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/></svg>
+          Search name or address
+        </div>
+        <div class="count">5,665 of 5,665 nodes · sorted by delay</div>
+        <div class="panel tight" style="flex:1;overflow:hidden">
+          <div class="nrow">
+            <span class="badge mono">VL</span>
+            <span class="nm"><b>Edge-RE-01</b><span class="node-sub">203.0.113.10:443</span></span>
+            <span class="lat" style="color:var(--dok)">41 ms</span>
+            <span class="dot" style="background:var(--dok)"></span>
+          </div>
+          <div class="nrow">
+            <span class="badge mono">VL</span>
+            <span class="nm"><b>Tanishq Karnawat - 0001</b><span class="node-sub">203.0.113.10:443</span></span>
+            <span class="lat" style="color:var(--dok)">78 ms</span>
+            <span class="dot" style="background:var(--dok)"></span>
+          </div>
+          <div class="nrow">
+            <span class="badge mono">TR</span>
+            <span class="nm"><b>relay-fra-3</b><span class="node-sub">198.51.100.5:443</span></span>
+            <span class="lat" style="color:var(--daccent)">312 ms</span>
+            <span class="dot" style="background:var(--daccent)"></span>
+          </div>
+          <div class="nrow">
+            <span class="badge mono">VL</span>
+            <span class="nm"><b>WS-CDN-front</b><span class="node-sub">198.51.100.20:80</span></span>
+            <span class="lat" style="color:var(--derr)">dead</span>
+            <span class="dot" style="background:var(--derr)"></span>
+          </div>
+          <div class="nrow">
+            <span class="badge mono">SS</span>
+            <span class="nm"><b>pool-eu-12</b><span class="node-sub">198.51.100.7:8388</span></span>
+            <span class="lat" style="color:var(--dhair)">—</span>
+            <span class="dot" style="background:var(--dhair)"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Nodes — dense rows, mono addresses, latency dot per band.</div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="frame">
+    <div class="screen" style="height: 660px">
+      <div class="appbar"><span class="title">Settings</span></div>
+      <div class="content">
+        <div class="label">APPEARANCE</div>
+        <div class="panel tight">
+          <div class="setrow"><span class="t">Theme</span><span style="color:var(--dmuted);font-size:13.5px">System</span></div>
+        </div>
+        <div class="label">NETWORK</div>
+        <div class="panel tight">
+          <div class="setrow"><span class="t">TUN mode<span class="s">Route all traffic. Needs the native core.</span></span><span class="sw on"></span></div>
+          <div class="setrow"><span class="t">System proxy<span class="s">Set the OS proxy to the mixed port.</span></span><span class="sw"></span></div>
+          <div class="setrow"><span class="t">Mixed listen port</span><span class="mono" style="font-size:13px">2080</span></div>
+        </div>
+        <div class="label">UNBLOCKER</div>
+        <div class="panel tight">
+          <div class="setrow"><span class="t">Mode</span><span style="color:var(--dmuted);font-size:13.5px">Warp · or DNS only (1.1.1.1)</span></div>
+          <div class="setrow"><span class="t">Warp account<span class="s">Ready · registered in-app (wgcf flow)</span></span><span style="color:var(--daccent);font-size:13px">Change</span></div>
+        </div>
+        <div class="label">ROUTING</div>
+        <div class="panel tight">
+          <div class="setrow"><span class="t">Block ads &amp; trackers</span><span class="sw on"></span></div>
+          <div class="setrow"><span class="t">Bypass region<span class="s">Direct for Iran sites</span></span><span style="color:var(--dmuted);font-size:13.5px">Iran</span></div>
+        </div>
+        <div class="label">DIAGNOSTICS</div>
+        <div class="panel tight">
+          <div class="setrow"><span class="t">Core log level</span><span style="color:var(--dmuted);font-size:13.5px">info</span></div>
+          <div class="setrow"><span class="t">Copy generated config<span class="s">The exact sing-box JSON.</span></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Settings — unblocker chain and routing rules live next to network controls.</div>
+  </div>
+
+</div>
+
+<div class="tokens">
+  <h2>TOKENS</h2>
+  <div class="swatches">
+    <div class="swatch"><div class="c" style="background:#0F1215"></div><div class="n mono">bg #0F1215</div></div>
+    <div class="swatch"><div class="c" style="background:#151A1E"></div><div class="n mono">surface #151A1E</div></div>
+    <div class="swatch"><div class="c" style="background:#1C2227"></div><div class="n mono">elevated #1C2227</div></div>
+    <div class="swatch"><div class="c" style="background:#262D33"></div><div class="n mono">hairline #262D33</div></div>
+    <div class="swatch"><div class="c" style="background:#E2B341"></div><div class="n mono">accent #E2B341</div></div>
+    <div class="swatch"><div class="c" style="background:#4EC98B"></div><div class="n mono">ok #4EC98B</div></div>
+    <div class="swatch"><div class="c" style="background:#E5645A"></div><div class="n mono">error #E5645A</div></div>
+    <div class="swatch"><div class="c" style="background:#F6F5F2"></div><div class="n mono">light bg #F6F5F2</div></div>
+    <div class="swatch"><div class="c" style="background:#9A6D00"></div><div class="n mono">light accent #9A6D00</div></div>
+  </div>
+</div>
+
+</body>
+</html>
