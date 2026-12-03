@@ -7,7 +7,11 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { Join-Path $env:LOCALAPPDATA 'Android/Sdk' }
 if (-not (Test-Path $sdk)) { throw "Android SDK not found: $sdk" }
-$ndk = Get-ChildItem (Join-Path $sdk 'ndk') -Directory | Sort-Object Name -Descending | Select-Object -First 1
+$ndk = if ($env:ANDROID_NDK_HOME) {
+    Get-Item $env:ANDROID_NDK_HOME -ErrorAction SilentlyContinue
+} else {
+    Get-ChildItem (Join-Path $sdk 'ndk') -Directory | Sort-Object Name -Descending | Select-Object -First 1
+}
 if (-not $ndk) { throw 'Install an Android NDK through Android Studio first.' }
 
 $env:ANDROID_HOME = $sdk
