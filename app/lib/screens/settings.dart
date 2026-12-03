@@ -86,7 +86,7 @@ class SettingsScreen extends StatelessWidget {
                   leading: const Icon(Icons.speed_rounded),
                   title: const Text('Auto selection'),
                   subtitle: const Text(
-                    'How the Auto picker picks a node when none is pinned',
+                    'Ping checks nodes while connected. Speed and Hybrid use measured results when you connect.',
                   ),
                   trailing: DropdownButton<AutoSelectionMode>(
                     value: s.autoSelection,

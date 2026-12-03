@@ -206,12 +206,13 @@ Future<void> main() async {
       (c['outbounds'] as List)
           .map((o) => o as Map<String, dynamic>)
           .firstWhere((o) => o['tag'] == tag);
-  final warpOb = byTag(warpCfg, warpTag);
-  check('warp outbound is wireguard', warpOb['type'] == 'wireguard');
+  final warpOb = (warpCfg['endpoints'] as List).single as Map;
+  final warpPeer = (warpOb['peers'] as List).single as Map;
+  check('warp endpoint is wireguard', warpOb['type'] == 'wireguard');
   check(
     'warp endpoints',
-    warpOb['server'] == 'engage.cloudflareclient.com' &&
-        warpOb['server_port'] == 2408,
+    warpPeer['address'] == 'engage.cloudflareclient.com' &&
+        warpPeer['port'] == 2408,
   );
   check(
     'proxies dial through warp',

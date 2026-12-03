@@ -38,12 +38,11 @@ Not affiliated with Hiddify, Singcast, sing-box (SagerNet) or Kumo. Use only whe
 
 ```bash
 # 1. Install Flutter (stable) — https://docs.flutter.dev/get-started/install
-# 2. Generate the platform runner folders (they are not committed; this repo has no fork baggage):
+# 2. Run the Flutter app from its committed platform runners:
 cd app
-flutter create . --project-name strata --platforms=android,ios,windows,macos,linux
 flutter pub get
 flutter test
-flutter run            # UI on the loopback core, works today
+flutter run -d windows  # uses the installed sing-box core on Windows
 ```
 
 To run the **real desktop core** (M1), put a sing-box 1.14.x binary on your

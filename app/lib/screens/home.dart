@@ -242,6 +242,7 @@ class _CurrentNode extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final node = state.selectedNode;
+    final auto = node == null && state.allNodes.isNotEmpty;
     final ms = node == null ? null : state.latencyOf(node.id);
     return FlatPanel(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -264,14 +265,14 @@ class _CurrentNode extends StatelessWidget {
                 ),
               ),
         title: Text(
-          node?.name ?? 'No node selected',
+          node?.name ?? (auto ? 'Auto' : 'No nodes available'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style:
               Theme.of(context).textTheme.titleMedium!.copyWith(fontSize: 15),
         ),
         subtitle: node == null
-            ? const Text('Pick one from Nodes')
+            ? Text(auto ? 'Automatic node selection' : 'Add nodes to connect')
             : MonoText(
                 '${node.server}:${node.port}',
                 size: 12,

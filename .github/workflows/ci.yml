@@ -29,3 +29,23 @@ jobs:
 
       - name: Run tests
         run: flutter test
+
+  windows:
+    runs-on: windows-latest
+    needs: test
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strata-windows
+          path: app/build/windows/x64/runner/Release/
+          if-no-files-found: error

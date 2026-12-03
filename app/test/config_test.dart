@@ -150,12 +150,19 @@ void main() {
       );
     });
 
-    test('selectedTag falls back when not found', () {
-      final cfg = buildSingboxConfig([_realityNode()], selectedTag: 'nope');
-      expect(
-        ((cfg['outbounds'] as List).first as Map)['default'],
-        outboundTagFor(_realityNode()),
-      );
+    test('no pin or a stale pin selects the URLTest group', () {
+      final nodes = [_realityNode(), _wsNode()];
+      for (final selectedTag in [null, 'stale']) {
+        final cfg = buildSingboxConfig(nodes, selectedTag: selectedTag);
+        final outbounds = cfg['outbounds'] as List;
+        final selector = outbounds.first as Map;
+        final auto = outbounds.cast<Map>().singleWhere(
+              (outbound) => outbound['tag'] == autoTag,
+            );
+        expect(selector['default'], autoTag);
+        expect(auto['type'], 'urltest');
+        expect(auto['outbounds'], nodes.map(outboundTagFor).toList());
+      }
     });
 
     test('tun can be disabled for system-proxy-only setups', () {

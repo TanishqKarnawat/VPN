@@ -391,12 +391,8 @@ class AppState extends ChangeNotifier {
 
       _nodes = fetched;
       _latency.clear();
-      if (_selectedNodeId != null &&
-          !_nodes.any((n) => n.id == _selectedNodeId)) {
-        _selectedNodeId = null;
-      }
-      if (_selectedNodeId == null && _nodes.isNotEmpty) {
-        _selectedNodeId = _nodes.first.id;
+      if (_selectedNodeId != null && selectedNode == null) {
+        await selectNode(null);
       }
       addLog('info', 'fetched ${fetched.length} nodes from $name');
     } catch (e) {
@@ -407,9 +403,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void selectNode(String id) {
+  Future<void> selectNode(String? id) async {
     _selectedNodeId = id;
     notifyListeners();
+    await _persistSelectedNode();
   }
 
   // -- manual nodes / clipboard import --------------------------------------
@@ -427,10 +424,6 @@ class AppState extends ChangeNotifier {
     }
     if (added > 0) {
       await _persistManualNodes();
-      if (_selectedNodeId == null && _manualNodes.isNotEmpty) {
-        _selectedNodeId = _manualNodes.first.id;
-        await _persistProfiles();
-      }
       addLog('info', 'imported $added node(s) from links');
     } else {
       addLog('warn', 'nothing new in pasted links');
@@ -446,10 +439,6 @@ class AppState extends ChangeNotifier {
     }
     _manualNodes.add(node);
     await _persistManualNodes();
-    if (_selectedNodeId == null) {
-      _selectedNodeId = node.id;
-      await _persistProfiles();
-    }
     addLog('info', 'node added: ${node.name}');
     notifyListeners();
   }
@@ -457,9 +446,7 @@ class AppState extends ChangeNotifier {
   Future<void> removeManualNode(String id) async {
     _manualNodes.removeWhere((n) => n.id == id);
     if (_selectedNodeId == id) {
-      _selectedNodeId = null;
-      if (allNodes.isNotEmpty) _selectedNodeId = allNodes.first.id;
-      await _persistProfiles();
+      await selectNode(null);
     }
     await _persistManualNodes();
     notifyListeners();
@@ -513,16 +500,15 @@ class AppState extends ChangeNotifier {
   /// The exact sing-box JSON the core would receive right now, or null
   /// (with a log line explaining why) when nothing usable is configured.
   String? buildCurrentConfigJson() {
+    final node = selectedNode ??
+        (_settings.autoSelection == AutoSelectionMode.ping ? null : autoNode);
     try {
       return config.buildSingboxConfigJson(
         allNodes,
         // Tags are name#id8 (stable per node, see config.outboundTagFor) —
         // pinning by bare name would re-resolve after every refresh that
         // reshuffles colliding names.
-        selectedTag: switch (selectedNode ?? autoNode) {
-          null => null,
-          final node => config.outboundTagFor(node),
-        },
+        selectedTag: node == null ? null : config.outboundTagFor(node),
         options: currentCoreOptions(),
       );
     } on ArgumentError catch (e) {
@@ -537,12 +523,11 @@ class AppState extends ChangeNotifier {
   // -- connection ----------------------------------------------------------
 
   Future<void> connect() async {
-    final node = selectedNode ?? autoNode;
     // Warp-only and DNS-only modes connect without any proxy node.
     final noNodeNeeded = _settings.unblocker == UnblockerMode.warpOnly ||
         _settings.unblocker == UnblockerMode.dnsOnly;
-    if (node == null && !noNodeNeeded) {
-      addLog('error', 'no node selected');
+    if (allNodes.isEmpty && !noNodeNeeded) {
+      addLog('error', 'no nodes available');
       notifyListeners();
       return;
     }
@@ -888,6 +873,10 @@ class AppState extends ChangeNotifier {
       _profiles.map((p) => jsonEncode(p.toJson())).toList(),
     );
     await _prefs.setInt('activeProfile', _activeProfileIndex);
+    await _persistSelectedNode();
+  }
+
+  Future<void> _persistSelectedNode() async {
     if (_selectedNodeId != null) {
       await _prefs.setString('selectedNode', _selectedNodeId!);
     } else {

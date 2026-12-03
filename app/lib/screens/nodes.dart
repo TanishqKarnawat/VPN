@@ -86,6 +86,19 @@ class _NodesScreenState extends State<NodesScreen> {
               ],
             ),
           ),
+          if (state.allNodes.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.bolt_outlined),
+              title: const Text('Auto'),
+              subtitle: const Text('Applies on next connection'),
+              selected: state.selectedNode == null,
+              onTap: () async {
+                await state.selectNode(null);
+                if (widget.pickerMode && context.mounted) {
+                  Navigator.of(context).pop();
+                }
+              },
+            ),
           if (state.testing || state.speedTesting)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -285,8 +298,8 @@ class _NodeTile extends StatelessWidget {
           ),
         ],
       ),
-      onTap: () {
-        state.selectNode(node.id);
+      onTap: () async {
+        await state.selectNode(node.id);
         if (pickerMode && context.mounted) Navigator.of(context).pop();
       },
       onLongPress: () => state.testNode(node),

@@ -48,12 +48,13 @@ void main() {
           warp: _warpCreds,
         ),
       );
-      final warp = _outboundByTag(cfg, warpTag);
+      final warp = (cfg['endpoints'] as List).single as Map;
       expect(warp['type'], 'wireguard');
-      expect(warp['server'], WarpConfig.defaultEndpointHost);
+      expect((warp['peers'] as List).single['address'],
+          WarpConfig.defaultEndpointHost);
       expect(warp['private_key'], 'test-private-key-base64==');
-      expect(warp['reserved'], [1, 2, 3]);
-      expect(warp['local_address'], [
+      expect((warp['peers'] as List).single['reserved'], [1, 2, 3]);
+      expect(warp['address'], [
         '172.16.0.2/32',
         '2606:4700:110:8f2f::/128',
       ]);
@@ -98,7 +99,7 @@ void main() {
         final selector = _outboundByTag(cfg, selectorTag);
         expect(selector['outbounds'], [warpTag]);
         expect(selector['default'], warpTag);
-        expect(_outboundByTag(cfg, warpTag)['type'], 'wireguard');
+        expect((cfg['endpoints'] as List).single['tag'], warpTag);
       },
     );
 

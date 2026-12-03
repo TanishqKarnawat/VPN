@@ -3,6 +3,8 @@
 /// network (bootstrap() lives in main(), not in the widget).
 library;
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,5 +44,28 @@ void main() {
     await tester.tap(find.text('Home').last);
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+  });
+
+  test('import, pin and return to Auto preserve the selector choice', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final state = AppState(prefs);
+    addTearDown(state.dispose);
+
+    await state.addFromLinks('socks5://127.0.0.1:1080#Local');
+    final node = state.allNodes.single;
+    Map selector() {
+      final config = jsonDecode(state.buildCurrentConfigJson()!) as Map;
+      return (config['outbounds'] as List).first as Map;
+    }
+
+    expect(state.selectedNode, isNull);
+    expect(selector()['default'], 'auto');
+    await state.selectNode(node.id);
+    expect(prefs.getString('selectedNode'), node.id);
+    expect(selector()['default'], startsWith('Local#'));
+    await state.selectNode(null);
+    expect(prefs.getString('selectedNode'), isNull);
+    expect(selector()['default'], 'auto');
   });
 }

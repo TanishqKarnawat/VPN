@@ -10,7 +10,7 @@ The Hiddify app guide documents **two separate buttons** on the Proxies page:
 
 But the **Auto group — the thing that "always uses the fastest config" — picks by delay only**. Sorting by download/upload speed exists, selection by measured throughput does not. The same holds for the official clients (URL-test = delay) and singcast (latency test only). **Strata's opportunity: a real throughput speedtest per node + an Auto mode that selects by measured speed.
 
-**Status: done.** Strata now ships the speedtest pipeline (ping-prefilter → capped download test → Mb/s badges) with Auto selection modes *Ping / Speed / Hybrid*, plus the full protocol set and Clash YAML + sing-box JSON import — see README and docs/ROADMAP.md. The measurement backend is a deterministic loopback stand-in until M1 (libbox) lands; the real backend is specified in docs/PLATFORM_CORE.md.**
+Strata measures per-node download throughput on desktop and can use the results when connecting in Speed or Hybrid mode. Ping mode uses sing-box URLTest while connected. Hiddify also measures upload speed and documents multiple health-check URLs and failover on the first failed connection. Strata still needs those capabilities.
 
 ## Feature matrix
 
@@ -31,7 +31,7 @@ But the **Auto group — the thing that "always uses the fastest config" — pic
 ## Borrow-list with recommendations
 
 1. **Speedtest + select-by-speed (MUST — this round's headline).** Per-node HTTP download test through the node, then an Auto mode that ranks by measured throughput. Design note: with 5,000+ node subscriptions, speed-testing everything is impractical — use a ping prefilter, then speed-test the top N.
-2. **Auto-failover (SHOULD).** Kumo's "switch when a server stops answering" — our urltest group already approximates this once the core runs it.
+2. **Auto-failover.** Select Auto in Nodes and use Ping mode to let upstream sing-box reselect through periodic URL tests. Hiddify-style immediate failover and multiple test URLs remain open. Selection changes apply on the next connection. See [Hiddify URL test](https://hiddify.com/core/features/groups/urltest/) and [sing-box URLTest](https://sing-box.sagernet.org/configuration/outbound/urltest/).
 3. **Subscription User-Agent override (SHOULD — cheap).** singcast's distinctive setting; one text field in Settings, passed as the fetch UA.
 4. **Parser-level protocols (SHOULD).** TUIC, Hysteria2, AnyTLS, WireGuard, SSH links — parser work, testable offline.
 5. **MASQUE WARP via usque (LATER).** Hiddify/Kumo both do WG + MASQUE WARP; usque is a separate Go binary — same sidecar pattern as Psiphon.

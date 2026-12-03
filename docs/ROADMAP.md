@@ -25,6 +25,10 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 - [x] System-proxy toggle sets the OS proxy for real (2026-12-03, `lib/system_proxy.dart`): Windows registry (ProxyEnable/ProxyServer + LAN override), macOS `networksetup` per network service, GNOME `gsettings`. Applied on connect when TUN is off; restored on disconnect **and** on core crash — the OS proxy never keeps pointing at a dead inbound.
 - [ ] TUN with privilege story per OS (elevate prompt / setcap / defer to M3 on macOS).
 - [x] Auto-update subscriptions on a timer (`settings.autoUpdateMinutes`, 0 disables; restarted on settings change, cancelled on dispose).
+- [x] Auto selection in Nodes: Ping uses the sing-box URLTest group for periodic reselection. Speed and Hybrid use available measurements on connect, with URLTest as the fallback.
+- [ ] Verify failover on a live two-node feed and evaluate immediate recovery and multiple probe URLs.
+- [x] Migrate WARP generation to the endpoint schema. The Windows smoke check on sing-box 1.14.7 accepts the WARP chain.
+- [ ] Migrate imported WireGuard nodes to the endpoint schema and validate them against sing-box.
 - Acceptance: connect through the real feed on all three OSes; stats tick; crash of core never takes UI down; restart reconnects.
 
 ## M2 — Android

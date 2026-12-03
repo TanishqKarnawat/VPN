@@ -60,6 +60,7 @@ class CoreOptions {
 
 /// Tag of the selector outbound the UI points at.
 const String selectorTag = 'PROXY';
+const String autoTag = 'auto';
 const String warpTag = 'warp';
 const String psiphonTag = 'psiphon';
 
@@ -134,9 +135,11 @@ Map<String, dynamic> buildSingboxConfig(
   }
   final selected = dnsOnly
       ? 'direct'
-      : (selectedTag != null && tags.contains(selectedTag))
-          ? selectedTag
-          : (tags.isNotEmpty ? tags.first : warpTag);
+      : warpOnly
+          ? warpTag
+          : tags.contains(selectedTag)
+              ? selectedTag
+              : autoTag;
 
   final selector = <String, dynamic>{
     'type': 'selector',
@@ -147,7 +150,7 @@ Map<String, dynamic> buildSingboxConfig(
         ? ['direct']
         : warpOnly
             ? [warpTag]
-            : [...tags, 'auto'],
+            : [...tags, autoTag],
     'default': selected,
     'interrupt_exist_connections': true,
   };
@@ -156,7 +159,7 @@ Map<String, dynamic> buildSingboxConfig(
   if (!skipNodes) {
     outboundsJson.add({
       'type': 'urltest',
-      'tag': 'auto',
+      'tag': autoTag,
       'outbounds': tags,
       'url': 'https://www.gstatic.com/generate_204',
       'interval': '3m',
@@ -169,10 +172,6 @@ Map<String, dynamic> buildSingboxConfig(
 
   // Chain outbounds exist only when their mode is active — a bare config
   // should not carry unused transports.
-  if (options.unblocker == UnblockerMode.warp ||
-      options.unblocker == UnblockerMode.warpOnly) {
-    outboundsJson.add(_warpOutbound(options));
-  }
   if (options.unblocker == UnblockerMode.psiphon) {
     outboundsJson.add(_psiphonOutbound(options));
   }
@@ -217,6 +216,9 @@ Map<String, dynamic> buildSingboxConfig(
       },
     ],
     'outbounds': outboundsJson,
+    if (options.unblocker == UnblockerMode.warp ||
+        options.unblocker == UnblockerMode.warpOnly)
+      'endpoints': [_warpEndpoint(options.warp!)],
     'route': _route(options, hasNodes: !warpOnly && tags.isNotEmpty),
     'experimental': {
       'clash_api': {
@@ -328,24 +330,22 @@ String buildNodeTestConfigJson(ProxyNode node, {int listenPort = 2180}) =>
     const JsonEncoder.withIndent('  ')
         .convert(buildNodeTestConfig(node, listenPort: listenPort));
 
-Map<String, dynamic> _warpOutbound(CoreOptions options) {
-  if (options.unblocker == UnblockerMode.warp ||
-      options.unblocker == UnblockerMode.warpOnly) {
-    final w = options.warp!;
-    return {
+Map<String, dynamic> _warpEndpoint(WarpConfig warp) => {
       'type': 'wireguard',
       'tag': warpTag,
-      'server': WarpConfig.defaultEndpointHost,
-      'server_port': WarpConfig.defaultEndpointPort,
-      'local_address': w.addresses,
-      'private_key': w.privateKey,
-      'peer_public_key': w.peerPublicKey,
-      'reserved': w.reserved,
+      'address': warp.addresses,
+      'private_key': warp.privateKey,
       'mtu': 1280,
+      'peers': [
+        {
+          'address': WarpConfig.defaultEndpointHost,
+          'port': WarpConfig.defaultEndpointPort,
+          'public_key': warp.peerPublicKey,
+          'allowed_ips': ['0.0.0.0/0', '::/0'],
+          'reserved': warp.reserved,
+        },
+      ],
     };
-  }
-  return {'type': 'direct', 'tag': warpTag};
-}
 
 Map<String, dynamic> _psiphonOutbound(CoreOptions options) {
   if (options.unblocker == UnblockerMode.psiphon) {
