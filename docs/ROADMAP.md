@@ -56,6 +56,7 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 ## M5 — release engineering
 
 - [x] CI builds an Android arm64 debug APK from pinned libbox sources and uploads it as an artifact.
+- [x] CI builds Windows, Linux and macOS Flutter runners. These artifacts still need a bundled sing-box core and platform release packaging before distribution.
 - [ ] CI matrix builds (APK, App Store bundle w/ signing, Windows installer w/ wintun.dll, Linux AppImage/deb, macOS notarized dmg).
 - [ ] Crash reporting that respects privacy (opt-in, self-hosted).
 - [ ] Migrate `package:flutter/material.dart` → `package:material_ui/material_ui.dart` (deprecated after Flutter 3.47; NOT a mechanical swap — material_ui stops re-exporting `Color`/`BuildContext`/`Theme`, ~1000 breakages). Suppressed via one documented lint until then.

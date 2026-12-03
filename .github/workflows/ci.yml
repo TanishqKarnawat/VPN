@@ -80,3 +80,45 @@ jobs:
           name: strata-android-arm64-debug
           path: app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Install Linux desktop dependencies
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev
+      - run: flutter pub get
+        working-directory: app
+      - run: flutter build linux --release
+        working-directory: app
+      - run: tar -czf strata-linux.tar.gz -C app/build/linux/x64/release/bundle .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strata-linux-runner
+          path: strata-linux.tar.gz
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-15
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+        working-directory: app
+      - run: flutter build macos --release
+        working-directory: app
+      - run: tar -czf strata-macos.tar.gz -C app/build/macos/Build/Products/Release strata.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strata-macos-runner
+          path: strata-macos.tar.gz
+          if-no-files-found: error
