@@ -105,8 +105,7 @@ Future<void> main() async {
   // -- fixtures (same shapes as selfcheck, doc-range credentials) ------------
   // REALITY pbk must be a real 43-char unpadded base64url key — sing-box
   // decodes it with RawURLEncoding (padding rejected).
-  final realityKey =
-      base64Url.encode(List.filled(32, 7)).replaceAll('=', '');
+  final realityKey = base64Url.encode(List.filled(32, 7)).replaceAll('=', '');
   final reality = parseShareLink(
     'vless://00000000-1111-4e99-9a95-444444444444@203.0.113.10:443?encryption=none'
     '&flow=xtls-rprx-vision&fp=&pbk=$realityKey'
@@ -130,7 +129,8 @@ Future<void> main() async {
     'dns-only mode (tun off)',
     buildSingboxConfigJson(
       [],
-      options: const CoreOptions(tunEnabled: false, unblocker: UnblockerMode.dnsOnly),
+      options: const CoreOptions(
+          tunEnabled: false, unblocker: UnblockerMode.dnsOnly),
     ),
   );
   // wireguard keys must be 32-byte base64 for `check` to pass.
@@ -151,6 +151,18 @@ Future<void> main() async {
           reserved: [1, 2, 3],
         ),
       ),
+    ),
+  );
+  final wireguardNode = parseShareLink(
+    'wireguard://$wgPrivateKey@engage.cloudflareclient.com:2408/'
+    '?publickey=${Uri.encodeQueryComponent(WarpConfig.defaultPeerPublicKey)}'
+    '&address=172.16.0.2%2F32#WireGuard',
+  )!;
+  await singboxCheck(
+    'imported WireGuard endpoint',
+    buildSingboxConfigJson(
+      [wireguardNode],
+      options: const CoreOptions(tunEnabled: false),
     ),
   );
   await singboxCheck(
@@ -200,7 +212,8 @@ Future<void> main() async {
       client.findProxy = (uri) => 'PROXY 127.0.0.1:2080';
       final request =
           await client.getUrl(Uri.parse('http://127.0.0.1:21790/payload'));
-      final response = await request.close().timeout(const Duration(seconds: 10));
+      final response =
+          await request.close().timeout(const Duration(seconds: 10));
       await for (final chunk in response) {
         throughBytes += chunk.length;
         if (throughBytes >= (1 << 20)) break;
@@ -263,7 +276,9 @@ Future<void> main() async {
   }
 
   stdout.writeln(
-    failures == 0 ? 'ALL SMOKE CHECKS PASSED' : '$failures SMOKE CHECK(S) FAILED',
+    failures == 0
+        ? 'ALL SMOKE CHECKS PASSED'
+        : '$failures SMOKE CHECK(S) FAILED',
   );
   exit(failures == 0 ? 0 : 1);
 }
@@ -272,8 +287,8 @@ Future<bool> waitPortOpen(int port, Duration deadline) async {
   final end = DateTime.now().add(deadline);
   while (DateTime.now().isBefore(end)) {
     try {
-      final socket =
-          await Socket.connect('127.0.0.1', port, timeout: const Duration(milliseconds: 250));
+      final socket = await Socket.connect('127.0.0.1', port,
+          timeout: const Duration(milliseconds: 250));
       socket.destroy();
       return true;
     } on Object {
@@ -285,8 +300,8 @@ Future<bool> waitPortOpen(int port, Duration deadline) async {
 
 Future<bool> isPortClosed(int port) async {
   try {
-    final socket =
-        await Socket.connect('127.0.0.1', port, timeout: const Duration(milliseconds: 300));
+    final socket = await Socket.connect('127.0.0.1', port,
+        timeout: const Duration(milliseconds: 300));
     socket.destroy();
     return false;
   } on Object {

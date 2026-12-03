@@ -110,6 +110,7 @@ Map<String, dynamic> buildSingboxConfig(
 
   // Node outbounds (skipped in warp-only and DNS-only modes).
   final outbounds = <Map<String, dynamic>>[];
+  final endpoints = <Map<String, dynamic>>[];
   final tags = <String>[];
   final usedTags = <String>{};
   if (!skipNodes) {
@@ -126,7 +127,11 @@ Map<String, dynamic> buildSingboxConfig(
       }
       outbound['tag'] = tag;
       if (chainTag != null) outbound['detour'] = chainTag;
-      outbounds.add(outbound);
+      if (node.protocol == ProxyProtocol.wireguard) {
+        endpoints.add(outbound);
+      } else {
+        outbounds.add(outbound);
+      }
       tags.add(tag);
     }
     if (tags.isEmpty) {
@@ -216,9 +221,15 @@ Map<String, dynamic> buildSingboxConfig(
       },
     ],
     'outbounds': outboundsJson,
-    if (options.unblocker == UnblockerMode.warp ||
+    if (endpoints.isNotEmpty ||
+        options.unblocker == UnblockerMode.warp ||
         options.unblocker == UnblockerMode.warpOnly)
-      'endpoints': [_warpEndpoint(options.warp!)],
+      'endpoints': [
+        ...endpoints,
+        if (options.unblocker == UnblockerMode.warp ||
+            options.unblocker == UnblockerMode.warpOnly)
+          _warpEndpoint(options.warp!),
+      ],
     'route': _route(options, hasNodes: !warpOnly && tags.isNotEmpty),
     'experimental': {
       'clash_api': {
@@ -312,9 +323,10 @@ Map<String, dynamic> buildNodeTestConfig(
       },
     ],
     'outbounds': [
-      outbound,
+      if (node.protocol != ProxyProtocol.wireguard) outbound,
       {'type': 'direct', 'tag': 'direct'},
     ],
+    if (node.protocol == ProxyProtocol.wireguard) 'endpoints': [outbound],
     'route': {
       'rules': [
         {'action': 'sniff'},
@@ -429,11 +441,20 @@ Map<String, dynamic>? nodeToOutbound(ProxyNode node) {
       if (node.secret.isEmpty || node.peerPublicKey == null) return null;
       base['type'] = 'wireguard';
       base['private_key'] = node.secret;
-      base['peer_public_key'] = node.peerPublicKey;
-      if (node.presharedKey != null) base['pre_shared_key'] = node.presharedKey;
-      base['local_address'] =
+      base['address'] =
           node.localAddresses.isEmpty ? ['172.16.0.2/32'] : node.localAddresses;
-      if (node.reserved.isNotEmpty) base['reserved'] = node.reserved;
+      base['peers'] = [
+        {
+          'address': node.server,
+          'port': node.port,
+          'public_key': node.peerPublicKey,
+          'allowed_ips': ['0.0.0.0/0', '::/0'],
+          if (node.presharedKey != null) 'pre_shared_key': node.presharedKey,
+          if (node.reserved.isNotEmpty) 'reserved': node.reserved,
+        },
+      ];
+      base.remove('server');
+      base.remove('server_port');
       base['mtu'] = node.mtu ?? 1280;
       useTlsTransport = false; // wireguard has no TLS/transport blocks.
     case ProxyProtocol.ssh:

@@ -177,20 +177,27 @@ void main() {
   group('new-protocol outbounds (sing-box 1.14 schema)', () {
     ProxyNode parseNode(String link) => parseShareLink(link)!;
 
-    test('wireguard outbound: keys, local_address, reserved, no tls', () {
+    test('wireguard endpoint: keys, address, peer, no tls', () {
       final node = parseNode(
         'wireguard://cHJpdmF0ZWtleTEyMzQ=@engage.example.com:51820/'
         '?publickey=cGVlcmtleQ%3D%3D&address=10.7.0.2%2Cfd00::2&reserved=AAED'
         '&mtu=1420#WG',
       );
-      final o = _outboundOf(node);
+      final o = nodeToOutbound(node)!;
       expect(o['type'], 'wireguard');
       expect(o['private_key'], 'cHJpdmF0ZWtleTEyMzQ=');
-      expect(o['peer_public_key'], 'cGVlcmtleQ==');
-      expect((o['local_address'] as List), ['10.7.0.2/32', 'fd00::2/128']);
-      expect((o['reserved'] as List), [0, 1, 3]);
+      expect((o['address'] as List), ['10.7.0.2/32', 'fd00::2/128']);
+      final peer = (o['peers'] as List).single as Map;
+      expect(peer['public_key'], 'cGVlcmtleQ==');
+      expect(peer['reserved'], [0, 1, 3]);
       expect(o['mtu'], 1420);
       expect(o.containsKey('tls'), isFalse);
+      final config = buildSingboxConfig([node]);
+      expect((config['endpoints'] as List).single['tag'], outboundTagFor(node));
+      expect(
+          (config['outbounds'] as List).any(
+              (outbound) => (outbound as Map)['tag'] == outboundTagFor(node)),
+          isFalse);
     });
 
     test('tuic outbound: uuid/password + congestion + always tls', () {

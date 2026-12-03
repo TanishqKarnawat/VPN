@@ -28,7 +28,7 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 - [x] Auto selection in Nodes: Ping uses the sing-box URLTest group for periodic reselection. Speed and Hybrid use available measurements on connect, with URLTest as the fallback.
 - [ ] Verify failover on a live two-node feed and evaluate immediate recovery and multiple probe URLs.
 - [x] Migrate WARP generation to the endpoint schema. The Windows smoke check on sing-box 1.14.7 accepts the WARP chain.
-- [ ] Migrate imported WireGuard nodes to the endpoint schema and validate them against sing-box.
+- [x] Migrate imported WireGuard nodes to the endpoint schema. The sing-box 1.14.7 smoke check accepts generated configs.
 - Acceptance: connect through the real feed on all three OSes; stats tick; crash of core never takes UI down; restart reconnects.
 
 ## M2 — Android
