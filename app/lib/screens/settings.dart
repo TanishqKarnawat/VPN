@@ -8,6 +8,7 @@ import '../models.dart';
 import '../speedtest.dart';
 import '../store.dart';
 import '../widgets.dart';
+import 'app_routing.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -67,6 +68,18 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (v) =>
                       state.updateSettings(s.copyWith(tunEnabled: v)),
                 ),
+                if (Theme.of(context).platform == TargetPlatform.android)
+                  ListTile(
+                    leading: const Icon(Icons.apps_rounded),
+                    title: const Text('App routing'),
+                    subtitle: Text(s.appRoutingMode == AppRoutingMode.all
+                        ? 'All apps use the VPN'
+                        : '${s.appPackages.length} selected apps'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const AppRoutingScreen(),
+                    )),
+                  ),
                 SwitchListTile(
                   title: const Text('System proxy'),
                   subtitle: const Text(

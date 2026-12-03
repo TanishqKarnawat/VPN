@@ -50,6 +50,19 @@ class MainActivity : FlutterActivity() {
                     )
                     result.success(null)
                 }
+                "listInstalledApps" -> {
+                    val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    val apps = packageManager.queryIntentActivities(launcher, 0)
+                        .map {
+                            mapOf(
+                                "package" to it.activityInfo.packageName,
+                                "label" to it.loadLabel(packageManager).toString(),
+                            )
+                        }
+                        .distinctBy { it["package"] }
+                        .sortedBy { it["label"]?.lowercase() }
+                    result.success(apps)
+                }
                 else -> result.notImplemented()
             }
         }

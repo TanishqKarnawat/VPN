@@ -10,6 +10,7 @@ import 'package:strata/config.dart';
 import 'package:strata/models.dart';
 import 'package:strata/parser.dart';
 import 'package:strata/speedtest.dart';
+import 'package:strata/store.dart';
 import 'package:strata/warp.dart';
 
 // A REALITY public key the builder accepts: 32 bytes of raw base64url (see
@@ -33,12 +34,47 @@ const _warpCreds = WarpConfig(
   reserved: [1, 2, 3],
 );
 
+void _verifyAppRouting() {
+  test('Android app routing emits one package list and survives settings save',
+      () {
+    final only = buildSingboxConfig(
+      [_realityNode()],
+      options: const CoreOptions(
+        appRoutingMode: AppRoutingMode.onlySelected,
+        appPackages: ['com.example.browser'],
+      ),
+    );
+    final tunOnly = (only['inbounds'] as List).first as Map;
+    expect(tunOnly['include_package'], ['com.example.browser']);
+    expect(tunOnly.containsKey('exclude_package'), isFalse);
+
+    final bypass = buildSingboxConfig(
+      [_realityNode()],
+      options: const CoreOptions(
+        appRoutingMode: AppRoutingMode.bypassSelected,
+        appPackages: ['com.example.browser'],
+      ),
+    );
+    final tunBypass = (bypass['inbounds'] as List).first as Map;
+    expect(tunBypass['exclude_package'], ['com.example.browser']);
+    expect(tunBypass.containsKey('include_package'), isFalse);
+
+    final settings = AppSettings.fromJson(const AppSettings(
+      appRoutingMode: AppRoutingMode.bypassSelected,
+      appPackages: ['com.example.browser'],
+    ).toJson());
+    expect(settings.appRoutingMode, AppRoutingMode.bypassSelected);
+    expect(settings.appPackages, ['com.example.browser']);
+  });
+}
+
 Map<String, dynamic> _outboundByTag(Map<String, dynamic> cfg, String tag) =>
     (cfg['outbounds'] as List)
         .map((o) => o as Map<String, dynamic>)
         .firstWhere((o) => o['tag'] == tag);
 
 void main() {
+  _verifyAppRouting();
   group('unblocker chains', () {
     test('warp chain: every proxy dials through the wireguard outbound', () {
       final cfg = buildSingboxConfig(

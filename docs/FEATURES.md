@@ -12,7 +12,7 @@ Sources (opened while writing this): [hiddify/hiddify-app](https://github.com/hi
 | Protocols | VLESS/VMess/Trojan/SS/TUIC/Hysteria2/WireGuard/SSH/REALITY | via sing-box | via sing-box | via cores | **all ten parsed + emitted (done): VLESS/VMess/Trojan/SS/TUIC/Hysteria2/AnyTLS/WireGuard/SSH/SOCKS5** |
 | Node handling | groups, delay test, URL test | profiles + groups | selector groups, URL test | simple list | search/sort-by-delay, streamed 32-way delay test, auto urltest outbound |
 | TUN / system proxy | both | both | both | both | both (TUN needs core bridge) |
-| Per-app proxy | yes (Android) | — | yes (Android) | — | M4 (needs SQLite for lists) |
+| Per-app proxy | yes (Android) | — | yes (Android) | — | Android app picker + TUN include/exclude package (done) |
 | Routing rules editor | yes | partial | full (clash-api) | — | M4 (start: private-IPs-direct + final) |
 | Dashboard | connection stats | clash-api views | clash-api dashboard | minimal | **Live tab (done): per-connection table + close actions via the Clash API the config already emits (127.0.0.1:9090)** |
 | Unblocker (Warp/Psiphon) + 1.1.1.1 DNS-only mode | built-in ("broken switch"); 1.1.1.1 app has DNS-only + WARP modes | — | — | — | **done at config level** — WARP (register/wgcf paste/license), Warp-only, Psiphon SOCKS chain; engine-side: WARP none (upstream wireguard), Psiphon sidecar (see PLATFORM_CORE.md) |

@@ -35,6 +35,9 @@ class NativeProxyCore implements ProxyCore {
   StreamSubscription? _eventSub;
   CoreStatus _status = CoreStatus.disconnected;
 
+  /// Subscribe at app startup so a reopened UI sees an already-running VPN.
+  void observe() => _ensureListening();
+
   @override
   CoreStatus get status => _status;
 

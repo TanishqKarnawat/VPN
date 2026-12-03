@@ -23,7 +23,7 @@ Strata measures per-node download throughput on desktop and can use the results 
 | Auto-select | Auto group — **by delay** | urltest group (by delay) | none advertised | fastest + auto-failover (claimed) | **Auto selection: Ping / Speed / Hybrid — the only client that selects by measured throughput (done)** |
 | Sort by speed | yes (sort by download/upload speed) | no | no | live readouts | **yes — "Fastest by speed" sort (done)** |
 | Unblocker/chain | Chain + WARP (WG + MASQUE via usque) + Psiphon + TLS tricks | manual config only | none advertised | WARP over WG and MASQUE | WARP (WG), Warp-only, Psiphon chain, DNS-only (1.1.1.1) |
-| Per-app routing | yes (Android) | yes (tunnel + access control) | not advertised | yes | backlog |
+| Per-app routing | yes (Android) | yes (tunnel + access control) | not advertised | yes | Android launchable-app picker with include/exclude TUN package lists |
 | Routing rules | region rules (Iran/China/Russia…), per-site | via profile config | not advertised | direct-country rules + user rules | region bypass (Iran) + ad block; editor on backlog |
 | Extras | connection sharing, send-to-TV, 30 languages, Linux Router mode | Xposed API vendored (experimental) | tray, log export, **subscription User-Agent override**, desktop core as privileged IPC process | **config collector** (public-server finder), kill switch, leak tests, widgets, CLI, sleep timer, data cap | **DNS-only mode; UA override (done); loopback-core seam** |
 | License | custom (see LICENSE in repo) | GPLv3 + extra terms (no forks under same name on stores) | GPL-3.0 | GPL-3.0 | GPL-3.0-or-later |

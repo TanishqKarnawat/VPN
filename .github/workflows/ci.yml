@@ -72,6 +72,9 @@ jobs:
       - name: Build libbox for arm64
         shell: pwsh
         run: ./scripts/build_android_libbox.ps1 -Target android/arm64
+      - name: Disable Kotlin incremental cache on Windows runner
+        shell: pwsh
+        run: Add-Content -LiteralPath app/android/gradle.properties -Value 'kotlin.incremental=false'
       - name: Build Android test APK
         working-directory: app
         run: flutter build apk --debug --target-platform android-arm64

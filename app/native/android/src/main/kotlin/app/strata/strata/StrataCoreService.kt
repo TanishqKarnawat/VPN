@@ -452,7 +452,10 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
             InetSocketAddress(InetAddress.getByName(destinationAddress), destinationPort),
         )
         if (uid == Process.INVALID_UID) error("android: connection owner not found")
-        val packages = packageManager.getPackagesForUid(uid)
+        // Some Android variants report owners in a secondary user (for
+        // example user 999) but deny cross-user package queries to VPN apps.
+        // The UID is still useful even when its package name is hidden.
+        val packages = runCatching { packageManager.getPackagesForUid(uid) }.getOrNull()
         return ConnectionOwner().also {
             it.userId = uid
             it.userName = packages?.firstOrNull() ?: ""

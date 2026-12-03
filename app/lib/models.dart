@@ -319,6 +319,9 @@ enum UnblockerMode {
   psiphon,
 }
 
+/// Android VPN app routing. Only one package list may be active at a time.
+enum AppRoutingMode { all, onlySelected, bypassSelected }
+
 /// Cloudflare WARP wireguard credentials (wgcf-style account).
 class WarpConfig {
   const WarpConfig({

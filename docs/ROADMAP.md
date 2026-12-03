@@ -35,7 +35,9 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 
 - [x] Android runner and core service wired (2026-12-04): libbox v1.14.7 AAR built for all Android ABIs, debug APK built and installed on an Android 16 phone. VPN consent, TUN connect, IP reachability, and disconnect passed. The AAR build is reproducible with `scripts/build_android_libbox.ps1`.
 - [ ] Validate DNS-only on a network that permits authenticated Cloudflare DoH, and connect through a real proxy feed. The test network returned a certificate for `172.16.12.1` when contacting `1.1.1.1`.
-- [ ] Always-on VPN + kill-switch notes in settings; per-app split tunneling groundwork.
+- [x] App picker for Android VPN routing: all apps, only selected apps, or selected apps bypass VPN. The generated TUN uses one package list at a time.
+- [x] Reopened Flutter activity restores the active VPN status from the native service; device test confirmed background, reopen and disconnect.
+- [ ] Always-on VPN + kill-switch behavior. A temporary 8-node feed imported on-device, but the selected upstream returned DNS EOF errors, so proxy traffic remains unverified.
 - Acceptance: APK installs, connects over the feed, survives rotation/backgrounding; Play-policy-compliant foreground service types.
 
 ## M3 — iOS + macOS (Network Extension)
@@ -50,7 +52,8 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 - [x] Routing rules groundwork shipped in M0 (ad-block + region bypass via rule-sets).
 - [ ] Full per-domain/IP rules editor — persist in SQLite (drift), not SharedPreferences.
 - [x] Clipboard link import + share-link export (done in M0).
-- [ ] Per-app proxy lists (Android first), QR scan import (camera plugin).
+- [x] Android per-app VPN routing using launchable app selection and sing-box TUN package lists.
+- [ ] QR scan import (camera plugin).
 - [x] Clash-API dashboard tab (2026-12-03): `lib/clash_api.dart` (pure-Dart REST client — connections snapshot + close-one/close-all, fail-soft while the core is down) and the **Live** tab (per-connection table at 1 Hz: host, network, rule → outbound chain, per-conn up/down, age). Fifth destination between Feeds and Logs; exercised by selfcheck against a loopback HTTP server.
 
 ## M5 — release engineering

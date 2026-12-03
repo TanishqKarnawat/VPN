@@ -41,6 +41,8 @@ class AppSettings {
     this.psiphonPort = 7070,
     this.autoSelection = AutoSelectionMode.ping,
     this.subscriptionUserAgent = '',
+    this.appRoutingMode = AppRoutingMode.all,
+    this.appPackages = const [],
   });
 
   final AppThemeMode themeMode;
@@ -68,6 +70,8 @@ class AppSettings {
   /// User-Agent sent with subscription fetches ('' = Strata default). Some
   /// panels block unknown client UAs — the singcast trick.
   final String subscriptionUserAgent;
+  final AppRoutingMode appRoutingMode;
+  final List<String> appPackages;
 
   AppSettings copyWith({
     AppThemeMode? themeMode,
@@ -82,6 +86,8 @@ class AppSettings {
     int? psiphonPort,
     AutoSelectionMode? autoSelection,
     String? subscriptionUserAgent,
+    AppRoutingMode? appRoutingMode,
+    List<String>? appPackages,
   }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
@@ -100,6 +106,8 @@ class AppSettings {
         autoSelection: autoSelection ?? this.autoSelection,
         subscriptionUserAgent:
             subscriptionUserAgent ?? this.subscriptionUserAgent,
+        appRoutingMode: appRoutingMode ?? this.appRoutingMode,
+        appPackages: appPackages ?? this.appPackages,
       );
 
   static const _sentinel = Object();
@@ -117,6 +125,8 @@ class AppSettings {
         'psiphonPort': psiphonPort,
         'autoSelection': autoSelection.name,
         'subscriptionUserAgent': subscriptionUserAgent,
+        'appRoutingMode': appRoutingMode.name,
+        'appPackages': appPackages,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -136,6 +146,10 @@ class AppSettings {
     for (final m in AutoSelectionMode.values) {
       if (m.name == json['autoSelection']) selection = m;
     }
+    AppRoutingMode routingMode = AppRoutingMode.all;
+    for (final m in AppRoutingMode.values) {
+      if (m.name == json['appRoutingMode']) routingMode = m;
+    }
     return AppSettings(
       themeMode: mode,
       tunEnabled: json['tunEnabled'] as bool? ?? true,
@@ -154,6 +168,12 @@ class AppSettings {
       psiphonPort: json['psiphonPort'] as int? ?? 7070,
       autoSelection: selection,
       subscriptionUserAgent: json['subscriptionUserAgent'] as String? ?? '',
+      appRoutingMode: routingMode,
+      appPackages: (json['appPackages'] as List?)
+              ?.whereType<String>()
+              .where((name) => name.isNotEmpty)
+              .toList() ??
+          const [],
     );
   }
 }
@@ -169,6 +189,7 @@ class AppState extends ChangeNotifier {
       }),
       _core.logStream.listen((l) => addLog(l.level, l.message)),
     ];
+    if (_core is NativeProxyCore) _core.observe();
     _load();
     _restartAutoUpdate();
   }
@@ -495,6 +516,8 @@ class AppState extends ChangeNotifier {
         psiphonPort: _settings.psiphonPort,
         blockAds: _settings.blockAds,
         regionBypass: _settings.regionBypass,
+        appRoutingMode: _settings.appRoutingMode,
+        appPackages: _settings.appPackages,
       );
 
   /// The exact sing-box JSON the core would receive right now, or null

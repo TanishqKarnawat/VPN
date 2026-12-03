@@ -27,6 +27,8 @@ class CoreOptions {
     this.psiphonPort = 7070,
     this.blockAds = false,
     this.regionBypass,
+    this.appRoutingMode = AppRoutingMode.all,
+    this.appPackages = const [],
   });
 
   final bool tunEnabled;
@@ -49,6 +51,8 @@ class CoreOptions {
   /// Route traffic to these countries' domains/IPs directly, bypassing the
   /// proxy — 'ir', 'cn' or 'ru' (the Hiddify "bypass my region" staple).
   final String? regionBypass;
+  final AppRoutingMode appRoutingMode;
+  final List<String> appPackages;
 
   /// The tag of the outbound every proxy dials through, or null.
   String? get chainTag => switch (unblocker) {
@@ -212,6 +216,12 @@ Map<String, dynamic> buildSingboxConfig(
           'auto_route': true,
           'strict_route': true,
           'stack': 'mixed',
+          if (options.appRoutingMode == AppRoutingMode.onlySelected &&
+              options.appPackages.isNotEmpty)
+            'include_package': options.appPackages,
+          if (options.appRoutingMode == AppRoutingMode.bypassSelected &&
+              options.appPackages.isNotEmpty)
+            'exclude_package': options.appPackages,
         },
       {
         'type': 'mixed',
