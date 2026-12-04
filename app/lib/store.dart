@@ -596,6 +596,17 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<bool> isAlwaysOnVpn() async =>
+      Platform.isAndroid &&
+      _core is NativeProxyCore &&
+      await _core.isAlwaysOn();
+
+  Future<void> openVpnSettings() async {
+    if (Platform.isAndroid && _core is NativeProxyCore) {
+      await _core.openVpnSettings();
+    }
+  }
+
   /// True between a connect() that set the OS proxy and its teardown — so a
   /// core crash restores it too (see [_onCoreStatus]).
   bool _systemProxyApplied = false;

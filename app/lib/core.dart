@@ -38,6 +38,12 @@ class NativeProxyCore implements ProxyCore {
   /// Subscribe at app startup so a reopened UI sees an already-running VPN.
   void observe() => _ensureListening();
 
+  Future<bool> isAlwaysOn() async =>
+      await _method.invokeMethod<bool>('isAlwaysOn') ?? false;
+
+  Future<void> openVpnSettings() =>
+      _method.invokeMethod<void>('openVpnSettings');
+
   @override
   CoreStatus get status => _status;
 
@@ -136,6 +142,11 @@ class NativeProxyCore implements ProxyCore {
     try {
       await _method.invokeMethod<void>('stop');
     } on PlatformException catch (e) {
+      if (e.code == 'always-on') {
+        _setStatus(CoreStatus.connected);
+        _logCtrl.add(CoreLogLine(DateTime.now(), 'warn', e.message ?? e.code));
+        return;
+      }
       _setStatus(CoreStatus.error);
       _logCtrl.add(
         CoreLogLine(DateTime.now(), 'error', 'core stop failed: ${e.message}'),

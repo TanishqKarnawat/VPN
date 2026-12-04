@@ -37,7 +37,7 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 - [ ] Validate DNS-only on a network that permits authenticated Cloudflare DoH, and connect through a real proxy feed. The test network returned a certificate for `172.16.12.1` when contacting `1.1.1.1`.
 - [x] App picker for Android VPN routing: all apps, only selected apps, or selected apps bypass VPN. The generated TUN uses one package list at a time.
 - [x] Reopened Flutter activity restores the active VPN status from the native service; device test confirmed background, reopen and disconnect.
-- [ ] Always-on VPN + kill-switch behavior. A temporary 8-node feed imported on-device, but the selected upstream returned DNS EOF errors, so proxy traffic remains unverified.
+- [ ] Always-on VPN + kill-switch behavior. Android restart handling now restores the last saved core config, and the UI opens system VPN settings instead of offering Disconnect while always-on is active. The Android system's "Block connections without VPN" setting supplies lockdown. Restart and lockdown still need an on-device test. A temporary 8-node feed imported on-device, but the selected upstream returned DNS EOF errors, so proxy traffic remains unverified.
 - Acceptance: APK installs, connects over the feed, survives rotation/backgrounding; Play-policy-compliant foreground service types.
 
 ## M3 — iOS + macOS (Network Extension)

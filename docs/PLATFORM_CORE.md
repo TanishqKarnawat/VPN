@@ -4,7 +4,7 @@ The UI talks to exactly one contract (defined in `app/lib/core.dart`); each plat
 
 | Channel | Direction | Messages |
 | --- | --- | --- |
-| `strata.core` (MethodChannel) | UI → native | `start {config}`, `stop` |
+| `strata.core` (MethodChannel) | UI → native | `start {config}`, `stop`; Android also exposes `isAlwaysOn`, `openVpnSettings`, `listInstalledApps` |
 | `strata.core/events` (EventChannel) | native → UI | `{type:'status', value:'connecting'|'connected'|'disconnecting'|'disconnected'|'error'}`, `{type:'stats', up, down, connections, uptime}`, `{type:'log', level, message}` |
 
 > **Status (2026-12-04):** the Dart side is complete —
@@ -39,6 +39,12 @@ bundled core on 1.14.x — the 1.12 DNS rework changed the server format and
 Build `libbox.aar` with `scripts/build_android_libbox.ps1`, then run
 `flutter build apk --debug` from `app/`. The script pins the SagerNet gomobile
 fork and builds all four Android ABIs. The AAR is ignored by Git.
+
+The Android service saves the last config in app-private storage and handles
+Android's unflagged always-on service start after a process restart. Android's
+VPN settings control both Always-on VPN and "Block connections without VPN".
+The app blocks manual Disconnect while always-on is active. This path builds,
+but restart and lockdown behavior still require a device test.
 
 ## iOS / macOS — libbox in the Network Extension (milestone M3)
 

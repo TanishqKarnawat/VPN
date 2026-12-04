@@ -134,35 +134,56 @@ class _ConnectButton extends StatelessWidget {
         state.status == CoreStatus.connecting;
     final busy = state.status == CoreStatus.connecting ||
         state.status == CoreStatus.disconnecting;
-    return SizedBox(
-      height: 52,
-      child: FilledButton.icon(
-        onPressed: busy
-            ? null
-            : () => connected ? state.disconnect() : state.connect(),
-        icon: Icon(
-          connected ? Icons.stop_rounded : Icons.play_arrow_rounded,
-          size: 22,
-        ),
-        label: Text(
-            switch (state.status) {
-              CoreStatus.connecting => 'Connecting…',
-              CoreStatus.disconnecting => 'Disconnecting…',
-              CoreStatus.connected => 'Disconnect',
-              CoreStatus.error => 'Retry',
-              CoreStatus.disconnected => 'Connect',
-            },
-            style: const TextStyle(fontSize: 16)),
-        style: connected
-            ? FilledButton.styleFrom(
-                backgroundColor: scheme.surface,
-                foregroundColor: scheme.error,
-                side: BorderSide(color: scheme.error.withAlpha(120)),
-              )
-            : null,
-      ),
-    );
+    if (state.status == CoreStatus.connected) {
+      return FutureBuilder<bool>(
+        future: state.isAlwaysOnVpn(),
+        builder: (context, snapshot) {
+          if (snapshot.data == true) {
+            return Column(
+              children: [
+                const Text('Always-on VPN is managed by Android.'),
+                TextButton(
+                  onPressed: state.openVpnSettings,
+                  child: const Text('Open VPN settings'),
+                ),
+              ],
+            );
+          }
+          return _button(scheme, connected, busy || !snapshot.hasData);
+        },
+      );
+    }
+    return _button(scheme, connected, busy);
   }
+
+  Widget _button(ColorScheme scheme, bool connected, bool busy) => SizedBox(
+        height: 52,
+        child: FilledButton.icon(
+          onPressed: busy
+              ? null
+              : () => connected ? state.disconnect() : state.connect(),
+          icon: Icon(
+            connected ? Icons.stop_rounded : Icons.play_arrow_rounded,
+            size: 22,
+          ),
+          label: Text(
+              switch (state.status) {
+                CoreStatus.connecting => 'Connecting…',
+                CoreStatus.disconnecting => 'Disconnecting…',
+                CoreStatus.connected => 'Disconnect',
+                CoreStatus.error => 'Retry',
+                CoreStatus.disconnected => 'Connect',
+              },
+              style: const TextStyle(fontSize: 16)),
+          style: connected
+              ? FilledButton.styleFrom(
+                  backgroundColor: scheme.surface,
+                  foregroundColor: scheme.error,
+                  side: BorderSide(color: scheme.error.withAlpha(120)),
+                )
+              : null,
+        ),
+      );
 }
 
 /// The actionable failure banner: what went wrong, the concrete fix and —

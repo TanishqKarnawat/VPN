@@ -64,6 +64,7 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
         const val ACTION_START = "app.strata.core.START"
         const val ACTION_STOP = "app.strata.core.STOP"
         const val EXTRA_CONFIG_PATH = "config_path"
+        const val CONFIG_FILE_NAME = "strata-core.json"
 
         private const val TAG = "StrataCoreService"
         private const val NOTIFICATION_ID = 1
@@ -77,6 +78,9 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
 
         @Volatile private var live: StrataCoreService? = null
         private val main = Handler(Looper.getMainLooper())
+
+        fun isAlwaysOnActive(): Boolean =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && live?.isAlwaysOn == true
 
         fun emitStatus(name: String) {
             currentStatusName = name
@@ -128,11 +132,24 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
                 val path = intent.getStringExtra(EXTRA_CONFIG_PATH)
                 if (path != null) executor.execute { startCore(path) }
             }
-            ACTION_STOP -> executor.execute { stopCore() }
+            ACTION_STOP -> {
+                if (isAlwaysOnActive()) {
+                    emitLog("warn", "Turn off Always-on VPN in Android settings before disconnecting")
+                } else {
+                    executor.execute { stopCore() }
+                }
+            }
             else -> {
-                // Restart after a process kill: nothing coherent to restore —
-                // report idle instead of a stale "connecting".
-                emitStatus("disconnected")
+                // Android starts an always-on VPN with an unflagged intent,
+                // including after process death. Restore the last config.
+                val saved = File(filesDir, CONFIG_FILE_NAME)
+                if (saved.isFile && prepare(this) == null) {
+                    executor.execute { startCore(saved.absolutePath) }
+                } else {
+                    emitLog("error", "Open Strata and connect once to set up Always-on VPN")
+                    emitStatus("error")
+                    stopForegroundAndSelf()
+                }
             }
         }
         return START_NOT_STICKY
@@ -180,6 +197,7 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
             coreRunning = false
             emitStatus("error")
             cleanupCore()
+            stopForegroundAndSelf()
         }
     }
 

@@ -14,6 +14,8 @@ import android.app.Activity
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
+import android.provider.Settings
+import android.util.AtomicFile
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -44,10 +46,19 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "stop" -> {
+                    if (StrataCoreService.isAlwaysOnActive()) {
+                        result.error("always-on", "Turn off Always-on VPN in Android VPN settings first", null)
+                        return@setMethodCallHandler
+                    }
                     startService(
                         Intent(this, StrataCoreService::class.java)
                             .setAction(StrataCoreService.ACTION_STOP),
                     )
+                    result.success(null)
+                }
+                "isAlwaysOn" -> result.success(StrataCoreService.isAlwaysOnActive())
+                "openVpnSettings" -> {
+                    startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
                     result.success(null)
                 }
                 "listInstalledApps" -> {
@@ -86,8 +97,19 @@ class MainActivity : FlutterActivity() {
     /// Writes the config to cache and starts the foreground core service,
     /// showing the system VPN consent dialog first if it is not granted yet.
     private fun startCore(config: String) {
-        val configFile = File(cacheDir, "strata-core.json")
-        configFile.writeText(config)
+        val configFile = File(filesDir, StrataCoreService.CONFIG_FILE_NAME)
+        val atomic = AtomicFile(configFile)
+        var output: java.io.FileOutputStream? = null
+        try {
+            output = atomic.startWrite()
+            output.write(config.toByteArray(Charsets.UTF_8))
+            atomic.finishWrite(output)
+        } catch (e: Exception) {
+            output?.let { atomic.failWrite(it) }
+            StrataCoreService.emitLog("error", "saving VPN configuration failed: ${e.message}")
+            StrataCoreService.emitStatus("error")
+            return
+        }
         val consent = VpnService.prepare(this)
         if (consent != null) {
             pendingStartConfigPath = configFile.absolutePath
