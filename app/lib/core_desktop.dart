@@ -197,6 +197,12 @@ String? findSingboxBinary() {
   final env = Platform.environment[singboxBinaryEnv];
   if (env != null && File(env).existsSync()) return File(env).absolute.path;
 
+  // Release archives can carry the core beside the desktop runner. Keep the
+  // writable config and pid files in application support, not in the bundle.
+  final appBundle =
+      '${File(Platform.resolvedExecutable).parent.path}/core/$exe';
+  if (File(appBundle).existsSync()) return appBundle;
+
   final bundled = '${coreDir().path}/$exe';
   if (File(bundled).existsSync()) return bundled;
 

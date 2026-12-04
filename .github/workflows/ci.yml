@@ -108,7 +108,16 @@ jobs:
           echo "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a  $archive" | shasum -a 256 -c -
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           STRATA_SINGBOX_BIN="$RUNNER_TEMP/sing-box-1.14.7-linux-amd64/sing-box" dart scripts/smoke_core.dart
+      - name: Bundle verified Linux core and notices
+        run: |
+          bundle=app/build/linux/x64/release/bundle
+          mkdir -p "$bundle/core"
+          cp "$RUNNER_TEMP/sing-box-1.14.7-linux-amd64/sing-box" "$bundle/core/sing-box"
+          cp LICENSE THIRD_PARTY_NOTICES.md "$bundle/"
+          test -x "$bundle/core/sing-box"
+          "$bundle/core/sing-box" version
       - run: tar -czf strata-linux.tar.gz -C app/build/linux/x64/release/bundle .
+      - run: tar -tzf strata-linux.tar.gz | grep -Fx './core/sing-box'
       - uses: actions/upload-artifact@v4
         with:
           name: strata-linux-runner

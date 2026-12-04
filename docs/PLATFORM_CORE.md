@@ -64,7 +64,8 @@ gomobile bind -v -target ios,iossimulator -o Libbox.xcframework ./experimental/l
 The pragmatic route: run the official **sing-box release binary** next to the app and control it over the same contract.
 
 > **Implemented:** `app/lib/core_desktop.dart` — binary lookup (`STRATA_SINGBOX_BIN`
-> → `<appSupport>/core/` bundle → PATH → well-known install dirs), config write +
+> → `core/` beside the runner → `<appSupport>/core/` → PATH → well-known install
+> dirs), config write +
 > `Process.start('sing-box', ['run','-c',…])`, stdout/stderr → log stream,
 > readiness from the `sing-box started` line, 1 Hz stats from the Clash API
 > `GET /connections`, SIGTERM→SIGKILL stop with a 3 s grace. The same machinery
@@ -72,7 +73,9 @@ The pragmatic route: run the official **sing-box release binary** next to the ap
 > candidate node, capped download through `127.0.0.1:<port>` (Cloudflare speed
 > endpoint).
 
-1. Bundle the sing-box release binary per arch (GitHub releases: `sing-box-1.14.x-{windows,linux,darwin}-{amd64,arm64}.tar.gz`) into the app's support dir.
+1. The Linux CI archive bundles the checksum-verified sing-box 1.14.7 binary
+   beside the runner in `core/`. Windows and macOS still use an installed core
+   or `STRATA_SINGBOX_BIN` until their release packaging is completed.
 2. `start`: write the config JSON to `<appSupport>/core/config.json`, then `Process.start('sing-box', ['run', '-c', configPath, '-D', workDir])`, pipe stdout/stderr into the log stream, poll the Clash API (`127.0.0.1:9090`) or `sing-box stats` for the stats stream.
 3. Privileges:
    - **Windows**: TUN needs admin. Ship `wintun.dll` beside the binary; request elevation once via `runas`, or start without TUN (system-proxy mode) and let the user enable TUN explicitly.
