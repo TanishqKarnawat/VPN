@@ -2,7 +2,7 @@
 
 A cross-platform proxy client that combines the useful parts of Hiddify, Singcast, the official sing-box clients and Kumo into **one** open-source app, written from scratch — no forks, no copied code.
 
-**Status (2026-12-04):** Android carried browser HTTPS traffic through a VLESS REALITY node on IIITN Wi-Fi, with the same proxy exit IP measured on the PC. The full `vless.txt` feed imported 2,900 distinct nodes; automatic selection from that list still needs a live check. Linux and macOS release builds and real desktop-core smoke tests pass in CI. The iOS simulator app shell compiles, but its packet-tunnel extension is not integrated. A generated libbox AAR is required for local Android builds; `scripts/build_android_libbox.ps1` builds it. See docs/ROADMAP.md.
+**Status (2026-12-04):** Android imported 2,900 nodes from `vless.txt`; the bounded 512-node live core reaches a VLESS proxy exit on IIITN Wi-Fi. Mobile-data tests passed for proxy, DNS-only, WARP-only and WARP-through-proxy. Auto browser traffic and known-dead-node failover on campus still need a live check. Linux and macOS release builds and real desktop-core smoke tests pass in CI; the Linux archive bundles sing-box. Windows and macOS packaging remain incomplete. The iOS simulator app shell compiles, but its packet-tunnel extension is not integrated. A generated libbox AAR is required for local Android builds; `scripts/build_android_libbox.ps1` builds it. See docs/ROADMAP.md.
 
 ---
 

@@ -9,19 +9,18 @@ Ordered runbook. Phase 1 is the critical path; phases 2–4 can start in paralle
 
 ## Phase 1 — Core bridge (the only blocker)
 
-> **Status (2026-12-04):** Android APK builds and its native VPN service
-> connects and disconnects on a real Android 16 phone. Dart and desktop core
-> bridges are implemented. iOS sources are drafted but need a Mac and Apple
-> signing for integration. Remaining validation:
-> 1. Desktop: install a sing-box 1.14.x binary (or drop it into
->    `<appSupport>/core/`) → `flutter run` on Windows/Linux connects.
-> 2. Android: verify a real proxy feed and DNS-only on a network that allows
->    authenticated DoH to `1.1.1.1`; then test rotation and backgrounding.
-> 3. iOS: needs a Mac (xcframework + Xcode) — `app/native/ios/INTEGRATION.md`.
+> **Status (2026-12-04):** Android 16 has passed real feed import, IIITN Wi-Fi
+> proxy HTTPS through the core, mobile-data proxy and DNS-only traffic, live
+> WARP registration, WARP-only, WARP-through-proxy, and background use. Auto
+> browser traffic and dead-node failover still need a live check on campus.
+> Windows, Linux, and macOS runners build in CI; Linux bundles sing-box and
+> Linux/macOS real-core smoke tests pass. Windows/macOS core bundling, desktop
+> installers, privileged TUN setup, and signed releases remain. iOS sources
+> need Xcode integration and Apple signing on a Mac.
 
 1. **Android first**: build `libbox` AAR with gomobile following `SagerNet/sing-box-for-android`: `VpnService` + `LoopbackDetector`, permission dialog, `start/stop` service commands bridged to our `CoreController` seam. `sing-box-for-apple` is the reference for iOS (`goyun`/Network Extension, needs Apple Developer account).
 2. ~~Swap the loopback core for libbox behind the existing `core.dart` interface~~ — done in code (2026-12-03): `createCore()` picks ProcessCore (desktop) / NativeProxyCore (mobile); config JSON we already generate and test is handed straight through.
-3. On-device validation checklist: real subscription fetch, WARP live registration round-trip (parser is tested offline against the wgcf response shape; live API unverified in this sandbox), TUN start/stop, DNS-only mode end-to-end, kill-switch behavior.
+3. On-device validation checklist: real subscription fetch, WARP live registration, TUN start/stop, and mobile-data DNS-only passed. Still test campus Auto browser traffic, dead-node failover, always-on/lockdown, per-app routing, and Psiphon sidecar.
 
 ## Phase 2 — Release engineering (CI builds)
 1. **GitHub Actions** matrix (`.github/workflows/` already scaffolded):

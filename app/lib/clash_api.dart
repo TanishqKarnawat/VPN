@@ -153,25 +153,63 @@ class ClashApiClient {
         ClashConnectionsSnapshot.fromJson,
       );
 
+  /// Tags in the core's Auto group, in subscription order. The core omits
+  /// unsupported nodes, so callers must use this list rather than the feed.
+  Future<List<String>?> fetchAutoCandidates() => _getJson('/proxies', (json) {
+        final proxies = json['proxies'];
+        if (proxies is! Map) return <String>[];
+        final group = proxies['auto'];
+        if (group is! Map || group['all'] is! List) return <String>[];
+        return (group['all'] as List).whereType<String>().toList();
+      }, timeout: const Duration(seconds: 5));
+
+  /// A successful HTTPS response through this outbound proves more than a
+  /// TCP handshake to its server. Null means the node did not pass.
+  Future<int?> probeProxy(
+    String tag, {
+    String url = 'https://www.cloudflare.com/cdn-cgi/trace',
+    Duration timeout = const Duration(seconds: 4),
+  }) async {
+    final path = '/proxies/${Uri.encodeComponent(tag)}/delay?'
+        'url=${Uri.encodeQueryComponent(url)}&timeout=${timeout.inMilliseconds}';
+    final result = await _getJson(
+      path,
+      (json) => (json['delay'] as num?)?.toInt(),
+      timeout: timeout + const Duration(seconds: 2),
+    );
+    return result != null && result > 0 ? result : null;
+  }
+
+  Future<bool> selectProxy(String tag) async {
+    if (_disposed) return false;
+    try {
+      final request =
+          await _http.putUrl(_uri('/proxies/PROXY')).timeout(requestTimeout);
+      request.headers.contentType = ContentType.json;
+      request.write(jsonEncode({'name': tag}));
+      final response = await request.close().timeout(requestTimeout);
+      await response.drain<void>().timeout(requestTimeout);
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } on Object {
+      return false;
+    }
+  }
+
   Future<bool> closeConnection(String id) =>
       _delete('/connections/${Uri.encodeComponent(id)}');
 
   /// Closes every live connection (the selector switch keeps the tunnel up).
   Future<bool> closeAllConnections() => _delete('/connections');
 
-  Future<T?> _getJson<T>(
-    String path,
-    T Function(Map<String, dynamic>) parse,
-  ) async {
+  Future<T?> _getJson<T>(String path, T Function(Map<String, dynamic>) parse,
+      {Duration? timeout}) async {
     if (_disposed) return null;
+    final limit = timeout ?? requestTimeout;
     try {
-      final response = await _http
-          .getUrl(_uri(path))
-          .then((r) => r.close())
-          .timeout(requestTimeout);
+      final response =
+          await _http.getUrl(_uri(path)).then((r) => r.close()).timeout(limit);
       if (response.statusCode != 200) return null;
-      final body =
-          await response.transform(utf8.decoder).join().timeout(requestTimeout);
+      final body = await response.transform(utf8.decoder).join().timeout(limit);
       final decoded = jsonDecode(body);
       if (decoded is! Map<String, dynamic>) return null;
       return parse(decoded);

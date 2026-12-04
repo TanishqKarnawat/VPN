@@ -99,7 +99,7 @@ Hiddify ships a "broken switch": when the proxy server itself is blocked, dial i
 | Psiphon | `socks` outbound on `127.0.0.1:<psiphonPort>`, proxies get `detour: psiphon` | needs **psiphon-tunnel-core** ([Psiphon-Labs/psiphon-tunnel-core](https://github.com/Psiphon-Labs/psiphon-tunnel-core)) running as a sidecar: a Go binary on desktop, a gomobile/embedded lib on mobile, configured with a sponsor ID per Psiphon terms |
 | DNS only (1.1.1.1) | selector routes to `direct`, `hijack-dns` rule + DoH `https://1.1.1.1/dns-query` as final resolver, no proxy outbounds | none — upstream DoH; this is the 1.1.1.1 app's "DNS only" mode reproduced with plain sing-box |
 
-Warp+ license binding follows the wgcf flow: register → `PUT /v0a2158/reg/{id}` with the license (Bearer token from registration). The API response shape is parsed defensively with documented fallbacks; if Cloudflare changes it, paste wgcf-generated credentials instead — the UI has a path for that.
+WARP registration uses a client-generated X25519 key and the current wgcf-compatible `/v0a5641/reg` API. Live registration, WARP-only, and WARP-through-proxy were tested on Android mobile data. Optional Warp+ binding uses `PUT /v0a5641/reg/{id}/account` with the license (Bearer token from registration); license binding still needs a live test. If Cloudflare changes the API, paste wgcf-generated credentials instead.
 
 ## Verification checklist per platform (add to CI later)
 

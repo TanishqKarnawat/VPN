@@ -122,28 +122,53 @@ class _StatusBlock extends StatelessWidget {
   }
 }
 
-class _ConnectButton extends StatelessWidget {
+class _ConnectButton extends StatefulWidget {
   const _ConnectButton({required this.state});
 
   final AppState state;
 
   @override
+  State<_ConnectButton> createState() => _ConnectButtonState();
+}
+
+class _ConnectButtonState extends State<_ConnectButton> {
+  late Future<bool> _alwaysOnFuture;
+  late CoreStatus _lastStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastStatus = widget.state.status;
+    _alwaysOnFuture = widget.state.isAlwaysOnVpn();
+  }
+
+  @override
+  void didUpdateWidget(_ConnectButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_lastStatus != CoreStatus.connected &&
+        widget.state.status == CoreStatus.connected) {
+      _alwaysOnFuture = widget.state.isAlwaysOnVpn();
+    }
+    _lastStatus = widget.state.status;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final connected = state.status == CoreStatus.connected ||
-        state.status == CoreStatus.connecting;
-    final busy = state.status == CoreStatus.connecting ||
-        state.status == CoreStatus.disconnecting;
-    if (state.status == CoreStatus.connected) {
+    final connected = widget.state.status == CoreStatus.connected ||
+        widget.state.status == CoreStatus.connecting;
+    final busy = widget.state.status == CoreStatus.connecting ||
+        widget.state.status == CoreStatus.disconnecting;
+    if (widget.state.status == CoreStatus.connected) {
       return FutureBuilder<bool>(
-        future: state.isAlwaysOnVpn(),
+        future: _alwaysOnFuture,
         builder: (context, snapshot) {
           if (snapshot.data == true) {
             return Column(
               children: [
                 const Text('Always-on VPN is managed by Android.'),
                 TextButton(
-                  onPressed: state.openVpnSettings,
+                  onPressed: widget.state.openVpnSettings,
                   child: const Text('Open VPN settings'),
                 ),
               ],
@@ -161,13 +186,15 @@ class _ConnectButton extends StatelessWidget {
         child: FilledButton.icon(
           onPressed: busy
               ? null
-              : () => connected ? state.disconnect() : state.connect(),
+              : () => connected
+                  ? widget.state.disconnect()
+                  : widget.state.connect(),
           icon: Icon(
             connected ? Icons.stop_rounded : Icons.play_arrow_rounded,
             size: 22,
           ),
           label: Text(
-              switch (state.status) {
+              switch (widget.state.status) {
                 CoreStatus.connecting => 'Connecting…',
                 CoreStatus.disconnecting => 'Disconnecting…',
                 CoreStatus.connected => 'Disconnect',

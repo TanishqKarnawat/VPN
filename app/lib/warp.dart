@@ -9,7 +9,8 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
+
+import 'package:cryptography/cryptography.dart';
 
 import 'models.dart';
 
@@ -60,29 +61,35 @@ Future<WarpAccount> registerWarpAccount({
   final client = HttpClient();
   try {
     client.connectionTimeout = timeout;
+    final keyPair = await X25519().newKeyPair();
+    final privateKey = base64.encode(await keyPair.extractPrivateKeyBytes());
+    final publicKey = base64.encode((await keyPair.extractPublicKey()).bytes);
     final body = jsonEncode({
       'fcm_token': '',
       'install_id': '',
+      'key': publicKey,
       'tos': DateTime.now().toUtc().toIso8601String(),
       'model': 'Strata',
-      'serial_number': _randomSerial(),
+      'serial_number': '',
       'locale': 'en_US',
-      'warp_enabled': true,
+      'os_version': '16.0.0',
+      'key_type': 'curve25519',
+      'tunnel_type': 'wireguard',
     });
     final request = await client
-        .postUrl(Uri.parse('$baseUrl/v0a2158/reg'))
+        .postUrl(Uri.parse('$baseUrl/v0a5641/reg'))
         .timeout(timeout);
     request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-    request.headers.set(HttpHeaders.userAgentHeader, 'okhttp/3.12.1');
-    // Version string follows the wgcf client convention (a<api>/<build>).
-    request.headers.set('CF-Client-Version', 'a8.19/2215.2209171153.1');
+    request.headers.set(
+        HttpHeaders.userAgentHeader, '1.1.1.1/6.38.9-5641 (Android 16.0.0)');
+    request.headers.set('CF-Client-Version', 'a-6.38.9-5641');
     request.add(utf8.encode(body));
     final response = await request.close().timeout(timeout);
     final text = await response.transform(utf8.decoder).join().timeout(timeout);
     if (response.statusCode != 200 && response.statusCode != 201) {
       throw WarpApiException('register: HTTP ${response.statusCode}');
     }
-    var account = parseWarpRegistration(text);
+    var account = parseWarpRegistration(text, privateKey: privateKey);
     if (license != null && license.trim().isNotEmpty) {
       account = await _bindLicense(
         client,
@@ -117,42 +124,30 @@ Future<WarpAccount> _bindLicense(
     );
   }
   final request = await client
-      .putUrl(Uri.parse('$baseUrl/v0a2158/reg/$id'))
+      .putUrl(Uri.parse('$baseUrl/v0a5641/reg/$id/account'))
       .timeout(timeout);
   request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-  request.headers.set(HttpHeaders.userAgentHeader, 'okhttp/3.12.1');
+  request.headers
+      .set(HttpHeaders.userAgentHeader, '1.1.1.1/6.38.9-5641 (Android 16.0.0)');
+  request.headers.set('CF-Client-Version', 'a-6.38.9-5641');
   request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-  request.add(
-    utf8.encode(
-      jsonEncode({
-        'fcm_token': '',
-        'install_id': '',
-        'tos': DateTime.now().toUtc().toIso8601String(),
-        'model': 'Strata',
-        'serial_number': _randomSerial(),
-        'locale': 'en_US',
-        'warp_enabled': true,
-        'license': license,
-      }),
-    ),
-  );
+  request.add(utf8.encode(jsonEncode({'license': license})));
   final response = await request.close().timeout(timeout);
-  final text = await response.transform(utf8.decoder).join().timeout(timeout);
-  if (response.statusCode != 200) {
+  await response.drain<void>().timeout(timeout);
+  if (response.statusCode != 200 && response.statusCode != 204) {
     throw WarpApiException('license update: HTTP ${response.statusCode}');
   }
-  final updated = parseWarpRegistration(text);
   return WarpAccount(
     id: account.id,
     token: account.token,
-    config: updated.config,
+    config: account.config,
     license: license,
   );
 }
 
 /// Parses the registration/update response. Fields mirror the wgcf client;
 /// anything missing falls back to documented defaults rather than throwing.
-WarpAccount parseWarpRegistration(String body) {
+WarpAccount parseWarpRegistration(String body, {String? privateKey}) {
   final dynamic root;
   try {
     root = jsonDecode(body);
@@ -168,8 +163,8 @@ WarpAccount parseWarpRegistration(String body) {
   }
   final interface = (config['interface'] as Map?)?.cast<String, dynamic>();
   final addresses = (interface?['addresses'] as Map?)?.cast<String, dynamic>();
-  final privateKey = interface?['private_key']?.toString();
-  if (privateKey == null || privateKey.isEmpty) {
+  final savedPrivateKey = privateKey ?? interface?['private_key']?.toString();
+  if (savedPrivateKey == null || savedPrivateKey.isEmpty) {
     throw WarpApiException('warp response missing private_key');
   }
   final peers = (config['peers'] as List?) ?? const [];
@@ -195,26 +190,19 @@ WarpAccount parseWarpRegistration(String body) {
   return WarpAccount(
     id: root['id']?.toString(),
     token: root['token']?.toString(),
-    license: root['account'] is Map
-        ? ((root['account'] as Map)['license']?.toString())
-        : null,
+    // Cloudflare assigns a free account license on registration. Only a
+    // user-supplied Warp+ key should be displayed as "bound" in Settings.
+    license: null,
     config: WarpConfig(
-      privateKey: privateKey,
+      privateKey: savedPrivateKey,
       peerPublicKey: peerPublicKey,
-      addressV4: addresses?['v4']?.toString() ?? '172.16.0.2/32',
-      addressV6: addresses?['v6']?.toString() ?? '2606:4700:110::/128',
+      addressV4: _withPrefix(addresses?['v4']?.toString() ?? '172.16.0.2', 32),
+      addressV6:
+          _withPrefix(addresses?['v6']?.toString() ?? '2606:4700:110::', 128),
       reserved: reserved,
     ),
   );
 }
 
-String _randomSerial() {
-  final rnd = Random.secure();
-  final bytes = List<int>.generate(16, (_) => rnd.nextInt(256));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  String hex(int b) => b.toRadixString(16).padLeft(2, '0');
-  final h = bytes.map(hex).join();
-  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
-      '${h.substring(16, 20)}-${h.substring(20)}';
-}
+String _withPrefix(String address, int bits) =>
+    address.contains('/') ? address : '$address/$bits';

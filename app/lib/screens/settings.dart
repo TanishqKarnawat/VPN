@@ -180,7 +180,7 @@ class SettingsScreen extends StatelessWidget {
                     subtitle: Text(
                       state.warpAccount == null
                           ? 'No account — register (needs network) or paste wgcf credentials'
-                          : 'Ready${state.warpAccount!.license == null ? '' : ' · Warp+ license bound'}',
+                          : 'Ready',
                     ),
                     trailing: TextButton(
                       onPressed: () => _registerWarp(context, state),

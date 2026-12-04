@@ -375,6 +375,18 @@ void main() {
       expect(acct.config.reserved, [1, 2, 3]);
     });
 
+    test('current registration keeps the client key and adds CIDR prefixes',
+        () {
+      final body = canned
+          .replaceFirst('172.16.0.2/32', '172.16.0.2')
+          .replaceFirst('2606:4700:110:8f2f::/128', '2606:4700:110:8f2f::')
+          .replaceFirst('"private_key": "cHJpdmF0ZWtleQ=="', '"key": "public"');
+      final account = parseWarpRegistration(body, privateKey: 'local-secret');
+      expect(account.config.privateKey, 'local-secret');
+      expect(account.config.addresses,
+          ['172.16.0.2/32', '2606:4700:110:8f2f::/128']);
+    });
+
     test('non-json and missing private key are clear errors', () {
       expect(
         () => parseWarpRegistration('not json'),

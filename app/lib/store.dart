@@ -13,6 +13,8 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config.dart' as config;
+import 'auto_health.dart';
+import 'clash_api.dart';
 import 'core.dart';
 import 'core_desktop.dart' show findSingboxBinary, singboxBinaryEnv;
 import 'core_failure.dart';
@@ -201,6 +203,11 @@ class AppState extends ChangeNotifier {
   /// Periodic re-fetch of the active subscription (M1: settings
   /// autoUpdateMinutes; 0 disables). Restarted on every settings change.
   Timer? _autoUpdateTimer;
+  Timer? _autoHealthTimer;
+  int _autoHealthEpoch = 0;
+  int _autoScanOffset = 0;
+  String? _autoWorkingTag;
+  bool _autoHealthRunning = false;
 
   final List<Profile> _profiles = [];
   int _activeProfileIndex = -1;
@@ -435,6 +442,17 @@ class AppState extends ChangeNotifier {
 
   Future<void> selectNode(String? id) async {
     _selectedNodeId = id;
+    if (id != null) {
+      _autoHealthEpoch++;
+      _autoHealthTimer?.cancel();
+    } else if (_status == CoreStatus.connected) {
+      _autoWorkingTag = null;
+      _autoHealthTimer?.cancel();
+      _autoHealthTimer = Timer.periodic(const Duration(minutes: 3), (_) {
+        unawaited(_checkAutoHealth());
+      });
+      unawaited(_checkAutoHealth());
+    }
     notifyListeners();
     await _persistSelectedNode();
   }
@@ -534,9 +552,20 @@ class AppState extends ChangeNotifier {
   String? buildCurrentConfigJson() {
     final node = selectedNode ??
         (_settings.autoSelection == AutoSelectionMode.ping ? null : autoNode);
+    final available = allNodes;
+    // libbox startup cost grows sharply with thousands of outbounds on a
+    // phone. Keep the live core bounded; the full feed remains in the UI.
+    final coreNodes = Platform.isAndroid && available.length > 512
+        ? <ProxyNode>[
+            ...available.take(512),
+            if (node != null &&
+                !available.take(512).any((n) => n.id == node.id))
+              node,
+          ]
+        : available;
     try {
       return config.buildSingboxConfigJson(
-        allNodes,
+        coreNodes,
         // Tags are name#id8 (stable per node, see config.outboundTagFor) —
         // pinning by bare name would re-resolve after every refresh that
         // reshuffles colliding names.
@@ -785,6 +814,21 @@ class AppState extends ChangeNotifier {
 
   void _onCoreStatus(CoreStatus s) {
     _status = s;
+    if (s == CoreStatus.connected &&
+        _selectedNodeId == null &&
+        _settings.unblocker != UnblockerMode.dnsOnly &&
+        _settings.unblocker != UnblockerMode.warpOnly) {
+      _autoHealthTimer?.cancel();
+      _autoHealthTimer = Timer.periodic(const Duration(minutes: 3), (_) {
+        unawaited(_checkAutoHealth());
+      });
+      unawaited(_checkAutoHealth());
+    } else if (s == CoreStatus.disconnected || s == CoreStatus.error) {
+      _autoHealthEpoch++;
+      _autoHealthTimer?.cancel();
+      _autoHealthTimer = null;
+      _autoWorkingTag = null;
+    }
     if (s == CoreStatus.error) {
       _classifyFailure();
     } else if (s != CoreStatus.connecting) {
@@ -801,6 +845,57 @@ class AppState extends ChangeNotifier {
       unawaited(applySystemProxy(false, _settings.mixedPort, log: addLog));
     }
     notifyListeners();
+  }
+
+  /// Auto's TCP/URLTest choice can remain stuck on a blocked server. Validate
+  /// actual HTTPS through individual outbounds and switch the live selector
+  /// to a working one. Recheck periodically for a network change or failure.
+  Future<void> _checkAutoHealth() async {
+    if (_autoHealthRunning ||
+        _status != CoreStatus.connected ||
+        _selectedNodeId != null) {
+      return;
+    }
+    _autoHealthRunning = true;
+    final epoch = _autoHealthEpoch;
+    final api = ClashApiClient(requestTimeout: const Duration(seconds: 5));
+    bool cancelled() =>
+        epoch != _autoHealthEpoch ||
+        _status != CoreStatus.connected ||
+        _selectedNodeId != null;
+    try {
+      if (_autoWorkingTag != null) {
+        final delay = await api.probeProxy(_autoWorkingTag!);
+        if (delay != null || cancelled()) return;
+        addLog(
+            'warn', 'auto: current node failed HTTPS check; finding another');
+      }
+      final candidates = await api.fetchAutoCandidates();
+      if (cancelled() || candidates == null || candidates.isEmpty) return;
+      addLog('info', 'auto: checking working nodes in the active feed');
+      final result = await findWorkingProxy(
+        candidates,
+        api.probeProxy,
+        start: _autoScanOffset,
+        cancelled: cancelled,
+      );
+      if (cancelled()) return;
+      if (result == null) {
+        _autoScanOffset = (_autoScanOffset + 256) % candidates.length;
+        addLog('warn',
+            'auto: no working node in this batch; retrying next batch later');
+        return;
+      }
+      if (await api.selectProxy(result.tag) && !cancelled()) {
+        _autoWorkingTag = result.tag;
+        _autoScanOffset = result.index;
+        addLog('info',
+            'auto: selected working node ${result.index + 1}/${candidates.length} (${result.delay} ms)');
+      }
+    } finally {
+      api.dispose();
+      _autoHealthRunning = false;
+    }
   }
 
   // -- failure hints -------------------------------------------------------
@@ -961,6 +1056,8 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _autoUpdateTimer?.cancel();
     _autoUpdateTimer = null;
+    _autoHealthEpoch++;
+    _autoHealthTimer?.cancel();
     for (final s in _coreSubs) {
       s.cancel();
     }

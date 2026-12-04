@@ -28,38 +28,48 @@ object DefaultNetworkMonitor {
     private var callback: ConnectivityManager.NetworkCallback? = null
     private var listener: InterfaceUpdateListener? = null
     private var lastExpensive = false
+    private val candidates = mutableMapOf<Network, NetworkCapabilities>()
 
     fun start(context: Context) {
         appContext = context.applicationContext
         if (callback != null) return
         val cm = context.getSystemService(ConnectivityManager::class.java)
-        defaultNetwork = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            cm.activeNetwork
-        } else {
-            null
+        candidates.clear()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            cm.allNetworks.forEach { network ->
+                cm.getNetworkCapabilities(network)?.let { capabilities ->
+                    if (isUnderlying(capabilities)) candidates[network] = capabilities
+                }
+            }
         }
+        chooseDefault()
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                defaultNetwork = network
-                notifyListener()
+                cm.getNetworkCapabilities(network)?.let { capabilities ->
+                    if (isUnderlying(capabilities)) candidates[network] = capabilities
+                }
+                chooseDefault()
             }
 
             override fun onCapabilitiesChanged(
                 network: Network,
                 capabilities: NetworkCapabilities,
             ) {
-                if (network == defaultNetwork) {
-                    lastExpensive = !capabilities.hasCapability(
-                        NetworkCapabilities.NET_CAPABILITY_NOT_METERED,
-                    )
-                    notifyListener()
-                }
+                if (isUnderlying(capabilities)) candidates[network] = capabilities
+                else candidates.remove(network)
+                chooseDefault()
+            }
+
+            override fun onLost(network: Network) {
+                candidates.remove(network)
+                chooseDefault()
             }
         }
         callback = cb
         cm.registerNetworkCallback(
             NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                 .build(),
             cb,
         )
@@ -72,7 +82,30 @@ object DefaultNetworkMonitor {
             context.getSystemService(ConnectivityManager::class.java)
                 .unregisterNetworkCallback(cb)
         }
+        candidates.clear()
         defaultNetwork = null
+    }
+
+    private fun isUnderlying(capabilities: NetworkCapabilities): Boolean =
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+
+    private fun chooseDefault() {
+        // A VPN exposes its own Network, and phones often keep cellular alive
+        // while Wi-Fi is active. Pick a validated physical link, preferring
+        // Wi-Fi, instead of whichever callback happened to arrive last.
+        val best = candidates.maxByOrNull { (_, capabilities) ->
+            val validated = capabilities.hasCapability(
+                NetworkCapabilities.NET_CAPABILITY_VALIDATED,
+            )
+            val wifi = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+            (if (validated) 2 else 0) + (if (wifi) 1 else 0)
+        }
+        defaultNetwork = best?.key
+        lastExpensive = best?.value?.hasCapability(
+            NetworkCapabilities.NET_CAPABILITY_NOT_METERED,
+        ) != true
+        notifyListener()
     }
 
     /// libbox calls this right after the service starts and again whenever it

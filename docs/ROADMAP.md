@@ -25,8 +25,8 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 - [x] System-proxy toggle sets the OS proxy for real (2026-12-03, `lib/system_proxy.dart`): Windows registry (ProxyEnable/ProxyServer + LAN override), macOS `networksetup` per network service, GNOME `gsettings`. Applied on connect when TUN is off; restored on disconnect **and** on core crash — the OS proxy never keeps pointing at a dead inbound.
 - [ ] TUN with privilege story per OS (elevate prompt / setcap / defer to M3 on macOS).
 - [x] Auto-update subscriptions on a timer (`settings.autoUpdateMinutes`, 0 disables; restarted on settings change, cancelled on dispose).
-- [x] Auto selection in Nodes: Ping uses the sing-box URLTest group for periodic reselection. Speed and Hybrid use available measurements on connect, with URLTest as the fallback.
-- [ ] Verify failover on a live two-node feed and evaluate immediate recovery and multiple probe URLs.
+- [x] Auto selection in Nodes: Ping uses the sing-box URLTest group, then checks HTTPS through individual outbounds and selects a working one. Speed and Hybrid use available measurements on connect, with URLTest as the fallback. The health scan checks up to 256 candidates per pass and rolls forward if none pass.
+- [ ] Verify automatic failover from a known dead node on a live feed and evaluate immediate recovery and multiple probe URLs.
 - [x] Migrate WARP generation to the endpoint schema. The Windows smoke check on sing-box 1.14.7 accepts the WARP chain.
 - [x] Migrate imported WireGuard nodes to the endpoint schema. The sing-box 1.14.7 smoke check accepts generated configs.
 - Acceptance: connect through the real feed on all three OSes; stats tick; crash of core never takes UI down; restart reconnects.
@@ -34,10 +34,14 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 ## M2 — Android
 
 - [x] Android runner and core service wired (2026-12-04): libbox v1.14.7 AAR built for all Android ABIs, debug APK built and installed on an Android 16 phone. VPN consent, TUN connect, IP reachability, and disconnect passed. The AAR build is reproducible with `scripts/build_android_libbox.ps1`.
-- [ ] Validate DNS-only on a network that permits authenticated Cloudflare DoH, and connect through a real proxy feed. The test network returned a certificate for `172.16.12.1` when contacting `1.1.1.1`.
+- [x] Real 2,900-node feed imported on Android. On IIITN Wi-Fi, proxy HTTPS reached the expected VLESS exit; on mobile data, proxy mode and DNS-only mode both loaded Cloudflare trace. Campus Wi-Fi intercepts the direct Cloudflare DoH endpoint, so DNS-only is only validated on mobile data.
+- [x] WARP registered live on Android and WARP-only showed `warp=on` on mobile data. WARP-through-proxy reached the VLESS exit. Network changes, background use and reopened activity were exercised.
+- [ ] Android Auto browser-path validation and failover from a known dead node on campus Wi-Fi. The core's mixed port passes HTTPS, but a prior browser attempt failed; retest the new bounded-core build before claiming this complete.
+- [ ] Mobile core currently loads at most 512 nodes per connection to keep libbox startup responsive. Rotate further batches when the loaded set has no working nodes.
 - [x] App picker for Android VPN routing: all apps, only selected apps, or selected apps bypass VPN. The generated TUN uses one package list at a time.
 - [x] Reopened Flutter activity restores the active VPN status from the native service; device test confirmed background, reopen and disconnect.
-- [ ] Always-on VPN + kill-switch behavior. Android restart handling now restores the last saved core config, and the UI opens system VPN settings instead of offering Disconnect while always-on is active. The Android system's "Block connections without VPN" setting supplies lockdown. Restart and lockdown still need an on-device test. A temporary 8-node feed imported on-device, but the selected upstream returned DNS EOF errors, so proxy traffic remains unverified.
+- [ ] Always-on VPN + kill-switch behavior. Android restart handling restores the last saved core config, and the UI opens system VPN settings instead of offering Disconnect while always-on is active. The Android system's "Block connections without VPN" setting supplies lockdown. Restart and lockdown still need an on-device test.
+- [ ] Psiphon mobile sidecar and live test; Android signed release and Play policy review.
 - Acceptance: APK installs, connects over the feed, survives rotation/backgrounding; Play-policy-compliant foreground service types.
 
 ## M3 — iOS + macOS (Network Extension)
@@ -59,7 +63,7 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 ## M5 — release engineering
 
 - [x] CI builds an Android arm64 debug APK from pinned libbox sources and uploads it as an artifact.
-- [x] CI builds Windows, Linux and macOS Flutter runners. These artifacts still need a bundled sing-box core and platform release packaging before distribution.
+- [x] CI builds Windows, Linux and macOS Flutter runners. Linux archive bundles checksum-verified sing-box 1.14.7 and runs a real core smoke test; macOS runs a real core smoke test in CI. Windows and macOS archives still need a bundled core and all desktop platforms need release packaging.
 - [ ] CI matrix builds (APK, App Store bundle w/ signing, Windows installer w/ wintun.dll, Linux AppImage/deb, macOS notarized dmg).
 - [ ] Crash reporting that respects privacy (opt-in, self-hosted).
 - [ ] Migrate `package:flutter/material.dart` → `package:material_ui/material_ui.dart` (deprecated after Flutter 3.47; NOT a mechanical swap — material_ui stops re-exporting `Color`/`BuildContext`/`Theme`, ~1000 breakages). Suppressed via one documented lint until then.

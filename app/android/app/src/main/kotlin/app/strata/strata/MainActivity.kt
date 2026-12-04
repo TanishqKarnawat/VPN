@@ -22,8 +22,13 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+
+    // A large subscription can produce a multi-megabyte config. AtomicFile
+    // syncs it to disk, so keep that work off Android's UI thread.
+    private val configWriter = Executors.newSingleThreadExecutor()
 
     private var pendingPrepare: MethodChannel.Result? = null
 
@@ -98,18 +103,24 @@ class MainActivity : FlutterActivity() {
     /// showing the system VPN consent dialog first if it is not granted yet.
     private fun startCore(config: String) {
         val configFile = File(filesDir, StrataCoreService.CONFIG_FILE_NAME)
-        val atomic = AtomicFile(configFile)
-        var output: java.io.FileOutputStream? = null
-        try {
-            output = atomic.startWrite()
-            output.write(config.toByteArray(Charsets.UTF_8))
-            atomic.finishWrite(output)
-        } catch (e: Exception) {
-            output?.let { atomic.failWrite(it) }
-            StrataCoreService.emitLog("error", "saving VPN configuration failed: ${e.message}")
-            StrataCoreService.emitStatus("error")
-            return
+        configWriter.execute {
+            val atomic = AtomicFile(configFile)
+            var output: java.io.FileOutputStream? = null
+            try {
+                output = atomic.startWrite()
+                output.write(config.toByteArray(Charsets.UTF_8))
+                atomic.finishWrite(output)
+            } catch (e: Exception) {
+                output?.let { atomic.failWrite(it) }
+                StrataCoreService.emitLog("error", "saving VPN configuration failed: ${e.message}")
+                StrataCoreService.emitStatus("error")
+                return@execute
+            }
+            runOnUiThread { requestVpnPermissionAndStart(configFile) }
         }
+    }
+
+    private fun requestVpnPermissionAndStart(configFile: File) {
         val consent = VpnService.prepare(this)
         if (consent != null) {
             pendingStartConfigPath = configFile.absolutePath
@@ -123,6 +134,11 @@ class MainActivity : FlutterActivity() {
             return
         }
         launchCoreService(configFile.absolutePath)
+    }
+
+    override fun onDestroy() {
+        configWriter.shutdown()
+        super.onDestroy()
     }
 
     private fun launchCoreService(configPath: String) {
