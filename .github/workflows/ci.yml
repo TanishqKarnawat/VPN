@@ -99,6 +99,15 @@ jobs:
         working-directory: app
       - run: flutter build linux --release
         working-directory: app
+      - run: dart pub get
+        working-directory: scripts
+      - name: Smoke test Linux proxy core
+        run: |
+          archive="$RUNNER_TEMP/sing-box-linux.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" https://github.com/SagerNet/sing-box/releases/download/v1.14.7/sing-box-1.14.7-linux-amd64.tar.gz
+          echo "f75e976ec0159c7d4734708d66247303a3f5c923614aa37c5764bfd82e57b97a  $archive" | shasum -a 256 -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          STRATA_SINGBOX_BIN="$RUNNER_TEMP/sing-box-1.14.7-linux-amd64/sing-box" dart scripts/smoke_core.dart
       - run: tar -czf strata-linux.tar.gz -C app/build/linux/x64/release/bundle .
       - uses: actions/upload-artifact@v4
         with:
@@ -119,6 +128,23 @@ jobs:
         working-directory: app
       - run: flutter build macos --release
         working-directory: app
+      - name: Compile iOS simulator app shell
+        run: flutter build ios --simulator
+        working-directory: app
+      - run: dart pub get
+        working-directory: scripts
+      - name: Smoke test macOS proxy core
+        run: |
+          case "$(uname -m)" in
+            arm64) arch=arm64; checksum=51856cf9ee9fcf7878bb0aadf6ac8579474a0bbf22621aa6ad5214012ddd436b ;;
+            x86_64) arch=amd64; checksum=f43d03b64526300b6fd2137f9981302b82d62cc2b37a60ff242c458249e833d9 ;;
+            *) echo "Unsupported macOS architecture: $(uname -m)" >&2; exit 1 ;;
+          esac
+          archive="$RUNNER_TEMP/sing-box-macos.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/SagerNet/sing-box/releases/download/v1.14.7/sing-box-1.14.7-darwin-$arch.tar.gz"
+          echo "$checksum  $archive" | shasum -a 256 -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          STRATA_SINGBOX_BIN="$RUNNER_TEMP/sing-box-1.14.7-darwin-$arch/sing-box" dart scripts/smoke_core.dart
       - run: tar -czf strata-macos.tar.gz -C app/build/macos/Build/Products/Release strata.app
       - uses: actions/upload-artifact@v4
         with:
