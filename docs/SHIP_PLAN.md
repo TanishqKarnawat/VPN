@@ -20,7 +20,7 @@ Ordered runbook. Phase 1 is the critical path; phases 2–4 can start in paralle
 
 1. **Android first**: build `libbox` AAR with gomobile following `SagerNet/sing-box-for-android`: `VpnService` + `LoopbackDetector`, permission dialog, `start/stop` service commands bridged to our `CoreController` seam. `sing-box-for-apple` is the reference for iOS (`goyun`/Network Extension, needs Apple Developer account).
 2. ~~Swap the loopback core for libbox behind the existing `core.dart` interface~~ — done in code (2026-12-03): `createCore()` picks ProcessCore (desktop) / NativeProxyCore (mobile); config JSON we already generate and test is handed straight through.
-3. On-device validation checklist: real subscription fetch, campus Chrome HTTPS, Auto recovery, WARP live registration, TUN start/stop, and mobile-data DNS-only passed. Still test always-on/lockdown, per-app routing, and Psiphon sidecar.
+3. On-device validation checklist: real subscription fetch, campus Chrome HTTPS, Auto recovery (including Chrome reload after failover), WARP live registration, TUN start/stop, mobile-data DNS-only, and Android per-app UID allowlisting passed. Always-on starts the VPN, but a forced process kill did not trigger an observed restart on the Nothing Android 16 device; lockdown and Psiphon sidecar still need live tests.
 
 ## Phase 2 — Release engineering (CI builds)
 1. **GitHub Actions** matrix (`.github/workflows/` already scaffolded):

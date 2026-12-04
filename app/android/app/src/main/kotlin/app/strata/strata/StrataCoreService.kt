@@ -152,7 +152,9 @@ class StrataCoreService : VpnService(), PlatformInterface, CommandServerHandler 
                 }
             }
         }
-        return START_NOT_STICKY
+        // Keep the VPN service scheduled after process death. Android redelivers
+        // a null intent, which restores the last saved config in the branch above.
+        return START_STICKY
     }
 
     override fun onDestroy() {
