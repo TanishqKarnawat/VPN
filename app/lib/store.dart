@@ -344,6 +344,7 @@ class AppState extends ChangeNotifier {
     _profiles.add(p);
     if (activate || _activeProfileIndex < 0) {
       _activeProfileIndex = _profiles.length - 1;
+      _restoreActiveNodes();
     }
     await _persistProfiles();
     notifyListeners();
@@ -356,6 +357,7 @@ class AppState extends ChangeNotifier {
     _activeProfileIndex = index;
     _selectedNodeId = null;
     _latency.clear();
+    _restoreActiveNodes();
     await _persistProfiles();
     notifyListeners();
     await refreshActive();
@@ -364,9 +366,12 @@ class AppState extends ChangeNotifier {
   Future<void> removeProfile(int index) async {
     if (index < 0 || index >= _profiles.length) return;
     final removed = _profiles.removeAt(index);
+    if (index < _activeProfileIndex) _activeProfileIndex--;
     if (_activeProfileIndex >= _profiles.length) {
       _activeProfileIndex = _profiles.length - 1;
     }
+    _restoreActiveNodes();
+    await _prefs.remove(_profileNodesKey(removed.id));
     await _persistProfiles();
     notifyListeners();
     addLog('info', 'profile removed: ${removed.name}');
@@ -411,6 +416,10 @@ class AppState extends ChangeNotifier {
       await _persistProfiles();
 
       _nodes = fetched;
+      await _prefs.setStringList(
+        _profileNodesKey(p.id),
+        fetched.map((n) => jsonEncode(n.toJson())).toList(),
+      );
       _latency.clear();
       if (_selectedNodeId != null && selectedNode == null) {
         await selectNode(null);
@@ -845,6 +854,7 @@ class AppState extends ChangeNotifier {
     if (_activeProfileIndex >= _profiles.length) {
       _activeProfileIndex = _profiles.length - 1;
     }
+    _restoreActiveNodes();
     _selectedNodeId = _prefs.getString('selectedNode');
     final manualJson = _prefs.getStringList('manualNodes') ?? [];
     _manualNodes
@@ -899,6 +909,16 @@ class AppState extends ChangeNotifier {
       'manualNodes',
       _manualNodes.map((n) => jsonEncode(n.toJson())).toList(),
     );
+  }
+
+  String _profileNodesKey(String id) => 'profileNodes:$id';
+
+  void _restoreActiveNodes() {
+    final profile = activeProfile;
+    final cached = profile == null
+        ? <String>[]
+        : (_prefs.getStringList(_profileNodesKey(profile.id)) ?? <String>[]);
+    _nodes = cached.map(_nodeFromJson).whereType<ProxyNode>().toList();
   }
 
   Future<void> _persistProfiles() async {
