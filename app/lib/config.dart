@@ -29,6 +29,7 @@ class CoreOptions {
     this.regionBypass,
     this.appRoutingMode = AppRoutingMode.all,
     this.appPackages = const [],
+    this.mobileNetworkCompatibility = false,
   });
 
   final bool tunEnabled;
@@ -53,6 +54,10 @@ class CoreOptions {
   final String? regionBypass;
   final AppRoutingMode appRoutingMode;
   final List<String> appPackages;
+
+  /// Prefer reliable TCP/IPv4 browsing on mobile proxies that cannot carry
+  /// IPv6 or QUIC end to end. Desktop configurations keep their full routes.
+  final bool mobileNetworkCompatibility;
 
   /// The tag of the outbound every proxy dials through, or null.
   String? get chainTag => switch (unblocker) {
@@ -204,7 +209,8 @@ Map<String, dynamic> buildSingboxConfig(
       // route.default_domain_resolver (see [_route]); independent_cache is
       // a no-op since 1.14 and slated for removal in 1.16.
       'final': 'proxy-dns',
-      'strategy': 'prefer_ipv4',
+      'strategy':
+          options.mobileNetworkCompatibility ? 'ipv4_only' : 'prefer_ipv4',
     },
     'inbounds': [
       if (options.tunEnabled)
@@ -212,7 +218,7 @@ Map<String, dynamic> buildSingboxConfig(
           'type': 'tun',
           'tag': 'tun-in',
           'address': ['172.19.0.1/30', 'fdfe:dcba:9876::1/126'],
-          'mtu': 9000,
+          'mtu': options.mobileNetworkCompatibility ? 1500 : 9000,
           'auto_route': true,
           'strict_route': true,
           'stack': 'mixed',
@@ -253,6 +259,10 @@ Map<String, dynamic> buildSingboxConfig(
 Map<String, dynamic> _route(CoreOptions options, {required bool hasNodes}) {
   final ruleSets = <Map<String, dynamic>>[];
   final rules = <Map<String, dynamic>>[
+    if (options.mobileNetworkCompatibility)
+      // Failed UDP/443 requests must fail promptly so Chromium retries HTTPS
+      // over TCP instead of waiting on a proxy without working UDP relay.
+      {'network': 'udp', 'port': 443, 'action': 'reject'},
     {'action': 'sniff'},
     {'protocol': 'dns', 'action': 'hijack-dns'},
   ];

@@ -40,6 +40,14 @@ Build `libbox.aar` with `scripts/build_android_libbox.ps1`, then run
 `flutter build apk --debug` from `app/`. The script pins the SagerNet gomobile
 fork and builds all four Android ABIs. The AAR is ignored by Git.
 
+Android loads at most 512 feed nodes into one libbox instance to keep startup
+responsive. Its TUN uses MTU 1500 and IPv4-only DNS; UDP/443 is rejected so
+Chrome falls back from an unresponsive QUIC path to TCP HTTPS. The Auto
+selector validates HTTPS through the core every 30 seconds and switches to a
+working loaded node when the current selection fails. Chrome traffic and a
+forced failed-node recovery passed on IIITN Wi-Fi on 2026-12-05. Rotating
+beyond the loaded 512 nodes remains to be implemented.
+
 The Android service saves the last config in app-private storage and handles
 Android's unflagged always-on service start after a process restart. Android's
 VPN settings control both Always-on VPN and "Block connections without VPN".

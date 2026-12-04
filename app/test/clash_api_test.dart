@@ -72,6 +72,7 @@ class _StubCore {
       requests.add('${req.method} ${req.uri.path}');
       final body = switch (req.uri.path) {
         '/connections' => connectionsBody ?? _cannedBody,
+        '/proxies/PROXY' => '{"now":"test-node"}',
         _ => '',
       };
       final resp = req.response..statusCode = body.isEmpty ? statusCode : 200;
@@ -141,6 +142,14 @@ void main() {
       expect(s, isNotNull);
       expect(s!.connections, hasLength(2));
       expect(s.downloadTotal, 987654);
+    });
+
+    test('fetchSelectedProxy reads the live selector', () async {
+      final port = await core.start();
+      final client = ClashApiClient(port: port);
+      addTearDown(client.dispose);
+      expect(await client.fetchSelectedProxy(), 'test-node');
+      expect(core.requests, ['GET /proxies/PROXY']);
     });
 
     test('closeConnection and closeAll hit the right endpoints', () async {

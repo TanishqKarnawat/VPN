@@ -88,6 +88,18 @@ void main() {
   });
 
   group('buildSingboxConfig', () {
+    test('mobile compatibility keeps browser traffic on IPv4 and TCP', () {
+      final cfg = buildSingboxConfig(
+        [_realityNode()],
+        options: const CoreOptions(mobileNetworkCompatibility: true),
+      );
+      expect((cfg['dns'] as Map)['strategy'], 'ipv4_only');
+      final tun = (cfg['inbounds'] as List).first as Map;
+      expect(tun['mtu'], 1500);
+      final rules = (cfg['route'] as Map)['rules'] as List;
+      expect(rules.first, {'network': 'udp', 'port': 443, 'action': 'reject'});
+    });
+
     test('selector, urltest, inbounds and route are present and valid', () {
       final cfg = buildSingboxConfig(
         [_realityNode(), _wsNode()],

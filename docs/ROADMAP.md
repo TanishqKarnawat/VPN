@@ -26,7 +26,8 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 - [ ] TUN with privilege story per OS (elevate prompt / setcap / defer to M3 on macOS).
 - [x] Auto-update subscriptions on a timer (`settings.autoUpdateMinutes`, 0 disables; restarted on settings change, cancelled on dispose).
 - [x] Auto selection in Nodes: Ping uses the sing-box URLTest group, then checks HTTPS through individual outbounds and selects a working one. Speed and Hybrid use available measurements on connect, with URLTest as the fallback. The health scan checks up to 256 candidates per pass and rolls forward if none pass.
-- [ ] Verify automatic failover from a known dead node on a live feed and evaluate immediate recovery and multiple probe URLs.
+- [x] Android Auto recovered from a known failed live selector on IIITN Wi-Fi within its 30-second health check, without reconnecting the VPN.
+- [ ] Evaluate faster recovery and multiple probe URLs; verify the same failover on desktop.
 - [x] Migrate WARP generation to the endpoint schema. The Windows smoke check on sing-box 1.14.7 accepts the WARP chain.
 - [x] Migrate imported WireGuard nodes to the endpoint schema. The sing-box 1.14.7 smoke check accepts generated configs.
 - Acceptance: connect through the real feed on all three OSes; stats tick; crash of core never takes UI down; restart reconnects.
@@ -36,7 +37,7 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 - [x] Android runner and core service wired (2026-12-04): libbox v1.14.7 AAR built for all Android ABIs, debug APK built and installed on an Android 16 phone. VPN consent, TUN connect, IP reachability, and disconnect passed. The AAR build is reproducible with `scripts/build_android_libbox.ps1`.
 - [x] Real 2,900-node feed imported on Android. On IIITN Wi-Fi, proxy HTTPS reached the expected VLESS exit; on mobile data, proxy mode and DNS-only mode both loaded Cloudflare trace. Campus Wi-Fi intercepts the direct Cloudflare DoH endpoint, so DNS-only is only validated on mobile data.
 - [x] WARP registered live on Android and WARP-only showed `warp=on` on mobile data. WARP-through-proxy reached the VLESS exit. Network changes, background use and reopened activity were exercised.
-- [ ] Android Auto browser-path validation and failover from a known dead node on campus Wi-Fi. The core's mixed port passes HTTPS, but a prior browser attempt failed; retest the new bounded-core build before claiming this complete.
+- [x] Android Chrome browser HTTPS loaded on IIITN Wi-Fi through the VPN with the same proxy exit measured through the core. The original Chrome error was `ERR_QUIC_PROTOCOL_ERROR`; Android now rejects failed UDP/443 quickly so Chrome retries TCP, uses IPv4-only DNS and a 1500-byte TUN MTU. Auto recovered from a deliberately failed selector on-device.
 - [ ] Mobile core currently loads at most 512 nodes per connection to keep libbox startup responsive. Rotate further batches when the loaded set has no working nodes.
 - [x] App picker for Android VPN routing: all apps, only selected apps, or selected apps bypass VPN. The generated TUN uses one package list at a time.
 - [x] Reopened Flutter activity restores the active VPN status from the native service; device test confirmed background, reopen and disconnect.

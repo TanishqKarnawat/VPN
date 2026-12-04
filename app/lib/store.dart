@@ -448,7 +448,7 @@ class AppState extends ChangeNotifier {
     } else if (_status == CoreStatus.connected) {
       _autoWorkingTag = null;
       _autoHealthTimer?.cancel();
-      _autoHealthTimer = Timer.periodic(const Duration(minutes: 3), (_) {
+      _autoHealthTimer = Timer.periodic(const Duration(seconds: 30), (_) {
         unawaited(_checkAutoHealth());
       });
       unawaited(_checkAutoHealth());
@@ -545,6 +545,7 @@ class AppState extends ChangeNotifier {
         regionBypass: _settings.regionBypass,
         appRoutingMode: _settings.appRoutingMode,
         appPackages: _settings.appPackages,
+        mobileNetworkCompatibility: Platform.isAndroid,
       );
 
   /// The exact sing-box JSON the core would receive right now, or null
@@ -819,7 +820,7 @@ class AppState extends ChangeNotifier {
         _settings.unblocker != UnblockerMode.dnsOnly &&
         _settings.unblocker != UnblockerMode.warpOnly) {
       _autoHealthTimer?.cancel();
-      _autoHealthTimer = Timer.periodic(const Duration(minutes: 3), (_) {
+      _autoHealthTimer = Timer.periodic(const Duration(seconds: 30), (_) {
         unawaited(_checkAutoHealth());
       });
       unawaited(_checkAutoHealth());
@@ -864,9 +865,15 @@ class AppState extends ChangeNotifier {
         _status != CoreStatus.connected ||
         _selectedNodeId != null;
     try {
-      if (_autoWorkingTag != null) {
-        final delay = await api.probeProxy(_autoWorkingTag!);
-        if (delay != null || cancelled()) return;
+      final current = await api.fetchSelectedProxy() ?? _autoWorkingTag;
+      if (cancelled()) return;
+      if (current != null) {
+        final delay = await api.probeProxy(current);
+        if (cancelled()) return;
+        if (delay != null) {
+          _autoWorkingTag = current;
+          return;
+        }
         addLog(
             'warn', 'auto: current node failed HTTPS check; finding another');
       }

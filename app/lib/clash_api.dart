@@ -153,6 +153,14 @@ class ClashApiClient {
         ClashConnectionsSnapshot.fromJson,
       );
 
+  /// The selector's current outbound, which can change independently of the
+  /// UI's last choice (for example after a network change or API switch).
+  Future<String?> fetchSelectedProxy() =>
+      _getJson<String?>('/proxies/PROXY', (json) {
+        final now = json['now'];
+        return now is String && now.isNotEmpty ? now : null;
+      });
+
   /// Tags in the core's Auto group, in subscription order. The core omits
   /// unsupported nodes, so callers must use this list rather than the feed.
   Future<List<String>?> fetchAutoCandidates() => _getJson('/proxies', (json) {
