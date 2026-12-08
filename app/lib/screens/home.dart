@@ -275,6 +275,20 @@ class _FailureCard extends StatelessWidget {
               ),
             ),
           ],
+          if (admin && state.settings.tunEnabled) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                onPressed: state.status == CoreStatus.connecting ||
+                        state.status == CoreStatus.disconnecting
+                    ? null
+                    : state.switchToSystemProxyAndConnect,
+                icon: const Icon(Icons.public_rounded, size: 18),
+                label: const Text('Use system proxy instead'),
+              ),
+            ),
+          ],
         ],
       ),
     );

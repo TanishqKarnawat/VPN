@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,13 +32,42 @@ Future<void> main() async {
   runApp(StrataApp(state: state));
 }
 
-class StrataApp extends StatelessWidget {
+class StrataApp extends StatefulWidget {
   const StrataApp({super.key, required this.state});
 
   final AppState state;
 
   @override
+  State<StrataApp> createState() => _StrataAppState();
+}
+
+class _StrataAppState extends State<StrataApp> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onExitRequested: _onExitRequested);
+  }
+
+  Future<AppExitResponse> _onExitRequested() async {
+    try {
+      await widget.state.disconnect().timeout(const Duration(seconds: 4));
+    } on Object {
+      // Never block application exit if teardown times out.
+    }
+    return AppExitResponse.exit;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final state = widget.state;
     return AppScope(
       state: state,
       child: ListenableBuilder(

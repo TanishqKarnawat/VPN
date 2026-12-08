@@ -71,14 +71,19 @@ CoreFailure? classifyCoreFailure(Iterable<String> messages) {
       lines.length > failureScanTail ? lines.length - failureScanTail : 0;
   final blob = lines.skip(start).join('\n').toLowerCase();
 
-  // TUN adapter creation: the classic "run as admin" case on Windows.
-  if (blob.contains('access is denied') && blob.contains('tun')) {
+  // TUN adapter creation: "Access is denied" on Windows, or "operation not
+  // permitted" / "permission denied" on Linux/macOS without CAP_NET_ADMIN.
+  if (blob.contains('tun') &&
+      (blob.contains('access is denied') ||
+          blob.contains('operation not permitted') ||
+          blob.contains('permission denied'))) {
     return const CoreFailure(
       CoreFailureKind.adminRequired,
-      'Administrator rights are required',
-      'Creating the TUN adapter is a privileged operation on Windows. '
-          'Restart Strata as administrator, or turn off "TUN mode" in '
-          'Settings to use the system-proxy mode instead.',
+      'Administrator / TUN privileges are required',
+      'Creating the TUN adapter is a privileged operation. On Windows, '
+          'restart Strata as administrator; on Linux, grant cap_net_admin to '
+          'sing-box — or turn off "TUN mode" in Settings to use system-proxy '
+          'mode instead.',
     );
   }
 

@@ -381,15 +381,19 @@ Future<void> main() async {
         socks.secret == 'pw',
   );
 
-  // -- outbound generation for the new protocols ----------------------------
-  final wgOut = byTag(buildSingboxConfig([wg]), outboundTagFor(wg));
+  // -- outbound/endpoint generation for the new protocols -------------------
+  final wgCfg = buildSingboxConfig([wg]);
+  final wgOut = (wgCfg['endpoints'] as List)
+      .cast<Map<String, dynamic>>()
+      .firstWhere((e) => e['tag'] == outboundTagFor(wg));
+  final wgPeer = (wgOut['peers'] as List).single as Map<String, dynamic>;
   check(
-    'wireguard outbound emitted',
+    'wireguard endpoint emitted',
     wgOut['type'] == 'wireguard' &&
         wgOut['private_key'] == wg.secret &&
-        wgOut['peer_public_key'] == 'cGVlcmtleQ==' &&
-        (wgOut['local_address'] as List).length == 2 &&
-        (wgOut['reserved'] as List).join(',') == '0,1,3' &&
+        wgPeer['public_key'] == 'cGVlcmtleQ==' &&
+        (wgOut['address'] as List).length == 2 &&
+        (wgPeer['reserved'] as List).join(',') == '0,1,3' &&
         wgOut['mtu'] == 1420 &&
         wgOut['tls'] == null,
   );
@@ -484,13 +488,18 @@ proxies:
 
   // -- per-node test config ---------------------------------------------------
   final testCfg = buildNodeTestConfig(wg, listenPort: 2183);
-  final testOuts =
-      (testCfg['outbounds'] as List).map((o) => (o as Map)['tag']).toList();
+  final testEndpoints =
+      (testCfg['endpoints'] as List).map((e) => (e as Map)['tag']).toList();
+  final tuicTestCfg = buildNodeTestConfig(tuic, listenPort: 2184);
+  final tuicTestOuts =
+      (tuicTestCfg['outbounds'] as List).map((o) => (o as Map)['tag']).toList();
   check(
-    'per-node test config (single inbound+outbound, route→node)',
+    'per-node test config (single inbound+outbound/endpoint, route→node)',
     ((testCfg['inbounds'] as List).first as Map)['listen_port'] == 2183 &&
-        testOuts.contains(wg.name) &&
-        testCfg['route']['final'] == wg.name,
+        testEndpoints.contains(wg.name) &&
+        testCfg['route']['final'] == wg.name &&
+        tuicTestOuts.contains(tuic.name) &&
+        tuicTestCfg['route']['final'] == tuic.name,
   );
 
   // -- speedtest selection ----------------------------------------------------
@@ -756,16 +765,16 @@ proxies:
   check(
     'start deadline: settled states are left alone',
     startTimeoutAction(
-          connected: true,
-          status: CoreStatus.connected,
-          processAlive: true,
-        ) ==
+              connected: true,
+              status: CoreStatus.connected,
+              processAlive: true,
+            ) ==
             StartTimeoutAction.none &&
         startTimeoutAction(
-          connected: false,
-          status: CoreStatus.error,
-          processAlive: false,
-        ) ==
+              connected: false,
+              status: CoreStatus.error,
+              processAlive: false,
+            ) ==
             StartTimeoutAction.none,
   );
   check(

@@ -27,6 +27,18 @@ void main() {
       expect(f?.kind, CoreFailureKind.adminRequired);
     });
 
+    test('unix tun operation not permitted / permission denied → adminRequired',
+        () {
+      final f1 = classifyCoreFailure(
+        const ['FATAL configure tun interface: operation not permitted'],
+      );
+      final f2 = classifyCoreFailure(
+        const ['FATAL inbound/tun[tun-in]: permission denied'],
+      );
+      expect(f1?.kind, CoreFailureKind.adminRequired);
+      expect(f2?.kind, CoreFailureKind.adminRequired);
+    });
+
     test('tun address already exists → tunConflict', () {
       final f = classifyCoreFailure(const [
         'INFO inbound/tun[tun-in]: started',

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Strata
+GenericName=VPN Client
+Comment=Cross-platform proxy and VPN client built on sing-box
+Exec=/usr/local/bin/strata
+Terminal=false
+Categories=Network;Utility;
+StartupWMClass=strata

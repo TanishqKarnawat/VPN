@@ -33,21 +33,21 @@ jobs:
   windows:
     runs-on: windows-latest
     needs: test
-    defaults:
-      run:
-        working-directory: app
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
-      - run: flutter pub get
-      - run: flutter build windows --release
+      - name: Build, smoke test, and package Windows release
+        shell: pwsh
+        run: ./scripts/package_windows.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: strata-windows
-          path: app/build/windows/x64/runner/Release/
+          path: |
+            dist/strata-windows-x64.zip
+            dist/strata-windows-x64-setup.exe
           if-no-files-found: error
 
   android:
@@ -118,10 +118,18 @@ jobs:
           "$bundle/core/sing-box" version
       - run: tar -czf strata-linux.tar.gz -C app/build/linux/x64/release/bundle .
       - run: tar -tzf strata-linux.tar.gz | grep -Fx './core/sing-box'
+      - name: Build Linux .deb package
+        run: |
+          chmod +x scripts/package_linux_deb.sh
+          ./scripts/package_linux_deb.sh app/build/linux/x64/release/bundle dist
+          dpkg-deb --info dist/strata_0.1.0_amd64.deb
+          dpkg-deb --contents dist/strata_0.1.0_amd64.deb | grep -F '/opt/strata/core/sing-box'
       - uses: actions/upload-artifact@v4
         with:
           name: strata-linux-runner
-          path: strata-linux.tar.gz
+          path: |
+            strata-linux.tar.gz
+            dist/strata_0.1.0_amd64.deb
           if-no-files-found: error
 
   macos:
@@ -142,7 +150,7 @@ jobs:
         working-directory: app
       - run: dart pub get
         working-directory: scripts
-      - name: Smoke test macOS proxy core
+      - name: Smoke test and bundle macOS proxy core
         run: |
           case "$(uname -m)" in
             arm64) arch=arm64; checksum=51856cf9ee9fcf7878bb0aadf6ac8579474a0bbf22621aa6ad5214012ddd436b ;;
@@ -153,10 +161,14 @@ jobs:
           curl -fsSL --retry 3 -o "$archive" "https://github.com/SagerNet/sing-box/releases/download/v1.14.7/sing-box-1.14.7-darwin-$arch.tar.gz"
           echo "$checksum  $archive" | shasum -a 256 -c -
           tar -xzf "$archive" -C "$RUNNER_TEMP"
-          STRATA_SINGBOX_BIN="$RUNNER_TEMP/sing-box-1.14.7-darwin-$arch/sing-box" dart scripts/smoke_core.dart
-      - run: tar -czf strata-macos.tar.gz -C app/build/macos/Build/Products/Release strata.app
+          singbox_bin="$RUNNER_TEMP/sing-box-1.14.7-darwin-$arch/sing-box"
+          STRATA_SINGBOX_BIN="$singbox_bin" dart scripts/smoke_core.dart
+          chmod +x scripts/package_macos.sh
+          ./scripts/package_macos.sh app/build/macos/Build/Products/Release/strata.app "$singbox_bin" dist
       - uses: actions/upload-artifact@v4
         with:
           name: strata-macos-runner
-          path: strata-macos.tar.gz
+          path: |
+            dist/strata-macos.tar.gz
+            dist/strata-macos.dmg
           if-no-files-found: error

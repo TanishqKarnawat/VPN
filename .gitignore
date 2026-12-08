@@ -6,3 +6,11 @@ Thumbs.db
 .env
 *.env
 .dart_tool/
+
+# Build / release outputs
+dist/
+strata-*.tar.gz
+strata-*.zip
+strata-*.deb
+strata-*.dmg
+strata-*.exe

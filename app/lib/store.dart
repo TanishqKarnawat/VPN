@@ -944,6 +944,15 @@ class AppState extends ChangeNotifier {
     exit(0);
   }
 
+  /// Desktop fallback when TUN requires elevation or privileges: disable TUN,
+  /// ensure system proxy is enabled, and connect over the mixed inbound.
+  Future<void> switchToSystemProxyAndConnect() async {
+    await updateSettings(
+      _settings.copyWith(tunEnabled: false, systemProxyEnabled: true),
+    );
+    await connect();
+  }
+
   // -- persistence ---------------------------------------------------------
 
   void _load() {
@@ -1059,8 +1068,12 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  bool _disposed = false;
+
   @override
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     _autoUpdateTimer?.cancel();
     _autoUpdateTimer = null;
     _autoHealthEpoch++;

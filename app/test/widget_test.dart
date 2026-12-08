@@ -68,4 +68,27 @@ void main() {
     expect(prefs.getString('selectedNode'), isNull);
     expect(selector()['default'], 'auto');
   });
+
+  test('switchToSystemProxyAndConnect disables TUN and enables system proxy',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final state = AppState(prefs);
+    addTearDown(state.dispose);
+
+    await state.updateSettings(
+      state.settings.copyWith(tunEnabled: true, systemProxyEnabled: false),
+    );
+    await state.switchToSystemProxyAndConnect();
+    expect(state.settings.tunEnabled, isFalse);
+    expect(state.settings.systemProxyEnabled, isTrue);
+  });
+
+  test('AppState.dispose is idempotent', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final state = AppState(prefs);
+    state.dispose();
+    state.dispose();
+  });
 }

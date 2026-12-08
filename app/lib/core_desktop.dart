@@ -199,9 +199,13 @@ String? findSingboxBinary() {
 
   // Release archives can carry the core beside the desktop runner. Keep the
   // writable config and pid files in application support, not in the bundle.
-  final appBundle =
-      '${File(Platform.resolvedExecutable).parent.path}/core/$exe';
+  final exeDir = File(Platform.resolvedExecutable).parent;
+  final appBundle = '${exeDir.path}/core/$exe';
   if (File(appBundle).existsSync()) return appBundle;
+  if (Platform.isMacOS) {
+    final resourcesBundle = '${exeDir.parent.path}/Resources/core/$exe';
+    if (File(resourcesBundle).existsSync()) return resourcesBundle;
+  }
 
   final bundled = '${coreDir().path}/$exe';
   if (File(bundled).existsSync()) return bundled;

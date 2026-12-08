@@ -23,7 +23,9 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 - [x] Desktop core bridge (M1 code, 2026-12-03): `ProcessCore` (core_desktop.dart) locates the sing-box binary (env `STRATA_SINGBOX_BIN` → bundled → PATH → known dirs), runs `sing-box run -c …`, pipes stdout/stderr into the log stream, polls the Clash API for 1 Hz stats; `createCore()` (core_setup.dart) picks ProcessCore on desktop / NativeProxyCore on mobile / loopback via `--dart-define=STRATA_CORE=loopback`.
 - [x] Stable outbound tags (2026-12-03): `name#id8` — FNV-1a of the node id via `config.outboundTagFor(node)`. Selection survives name collisions and subscription reshuffles (the old dedupe gave the bare name to whichever node came first in the list).
 - [x] System-proxy toggle sets the OS proxy for real (2026-12-03, `lib/system_proxy.dart`): Windows registry (ProxyEnable/ProxyServer + LAN override), macOS `networksetup` per network service, GNOME `gsettings`. Applied on connect when TUN is off; restored on disconnect **and** on core crash — the OS proxy never keeps pointing at a dead inbound.
-- [ ] TUN with privilege story per OS (elevate prompt / setcap / defer to M3 on macOS).
+- [x] Real-core CI packaging on Windows: `scripts/package_windows.ps1` bundles checksum-verified `sing-box` 1.14.7 + `wintun.dll` + notices, runs `scripts/smoke_core.dart`, builds `dist/strata-windows-x64.zip` and `strata-windows-x64-setup.exe` (`scripts/strata.iss`).
+- [x] Windows elevation & clean-exit hardening: Win32 Job Object reaper (`app/windows/runner/main.cpp`), `AppLifecycleListener` disconnect + system-proxy restore on window exit, and one-tap "Use system proxy instead" fallback alongside UAC elevation.
+- [ ] Live elevated Windows TUN test on a physical/interactive desktop session; verify macOS TUN (`SMJobBless` / Network Extension) in M3.
 - [x] Auto-update subscriptions on a timer (`settings.autoUpdateMinutes`, 0 disables; restarted on settings change, cancelled on dispose).
 - [x] Auto selection in Nodes: Ping uses the sing-box URLTest group, then checks HTTPS through individual outbounds and selects a working one. Speed and Hybrid use available measurements on connect, with URLTest as the fallback. The health scan checks up to 256 candidates per pass and rolls forward if none pass.
 - [x] Android Auto recovered from a known failed live selector on IIITN Wi-Fi within its 30-second health check, without reconnecting the VPN.
@@ -47,7 +49,7 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 
 ## M3 — iOS + macOS (Network Extension)
 
-- [x] PacketTunnelProvider sources (M3 code, 2026-12-03): `app/native/ios/PacketTunnelProvider.swift` (LibboxSetup → CommandServer → startOrReloadService; NEPacketTunnelNetworkSettings TUN) + INTEGRATION.md with the runner-side NETunnelProviderManager channel sketch. Needs the xcframework build, entitlements and a device run.
+- [x] PacketTunnelProvider sources (M3 code, 2026-12-03): `app/native/ios/PacketTunnelProvider.swift` (LibboxSetup → CommandServer → startOrReloadService; NEPacketTunnelNetworkSettings TUN) + `app/ios/Runner/AppDelegate.swift` (`StrataTunnelBridge` wiring `strata.core` and `strata.core/events` via `NETunnelProviderManager` + App Group `group.strata.shared`) + `scripts/build_ios_libbox.sh`. Needs Mac/Xcode target integration, entitlements, signing, and device run.
 - [ ] macOS: menu-bar quick connect (TUN via helper or system-proxy mode).
 - Acceptance: TestFlight build connects; App Store VPN declaration prepared.
 
@@ -64,8 +66,8 @@ Child-process core per [PLATFORM_CORE.md](PLATFORM_CORE.md).
 ## M5 — release engineering
 
 - [x] CI builds an Android arm64 debug APK from pinned libbox sources and uploads it as an artifact.
-- [x] CI builds Windows, Linux and macOS Flutter runners. Linux archive bundles checksum-verified sing-box 1.14.7 and runs a real core smoke test; macOS runs a real core smoke test in CI. Windows and macOS archives still need a bundled core and all desktop platforms need release packaging.
-- [ ] CI matrix builds (APK, App Store bundle w/ signing, Windows installer w/ wintun.dll, Linux AppImage/deb, macOS notarized dmg).
+- [x] CI builds Windows, Linux and macOS release packages with checksum-verified `sing-box` 1.14.7 + real-core smoke tests: Windows portable zip + Inno Setup installer (`wintun.dll` + `sing-box.exe`), Linux tarball + `.deb` (`setcap cap_net_admin,cap_net_raw+ep` in `postinst`), and macOS `.tar.gz` + `.dmg`.
+- [ ] Signed/notarized distribution (App Store bundle w/ signing, macOS Developer ID codesign + notarization, Linux AppImage).
 - [ ] Crash reporting that respects privacy (opt-in, self-hosted).
 - [ ] Migrate `package:flutter/material.dart` → `package:material_ui/material_ui.dart` (deprecated after Flutter 3.47; NOT a mechanical swap — material_ui stops re-exporting `Color`/`BuildContext`/`Theme`, ~1000 breakages). Suppressed via one documented lint until then.
 - [x] Rename pass: **Strata** (decided 2026-12-03) — package `strata`, channels `strata.core*`, docs updated.
