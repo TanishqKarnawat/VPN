@@ -351,10 +351,14 @@ class WarpConfig {
   /// WARP's 3 "reserved" bytes (client_id) — required for the handshake.
   final List<int> reserved;
 
-  List<String> get addresses => [
-        addressV4.contains('/') ? addressV4 : '$addressV4/32',
-        addressV6.contains('/') ? addressV6 : '$addressV6/128',
-      ];
+  List<String> get addresses {
+    final v4 = addressV4.trim();
+    final v6 = addressV6.trim();
+    return [
+      if (v4.isNotEmpty) v4.contains('/') ? v4 : '$v4/32',
+      if (v6.isNotEmpty) v6.contains('/') ? v6 : '$v6/128',
+    ];
+  }
 
   Map<String, dynamic> toJson() => {
         'privateKey': privateKey,

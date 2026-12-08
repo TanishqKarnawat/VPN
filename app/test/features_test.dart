@@ -499,5 +499,28 @@ void main() {
       expect(first, again);
       expect(first, greaterThan(0));
     });
+
+    test('defaultSpeedTestUrls keeps Cloudflare primary plus fallback', () {
+      expect(defaultSpeedTestUrls.first, defaultSpeedTestUrl);
+      expect(defaultSpeedTestUrls.length, greaterThanOrEqualTo(2));
+    });
+  });
+
+  test('WarpConfig.addresses omits empty IPv4/IPv6 fields cleanly', () {
+    const v4Only = WarpConfig(
+      privateKey: 'k',
+      peerPublicKey: WarpConfig.defaultPeerPublicKey,
+      addressV4: '172.16.0.2',
+      addressV6: '',
+    );
+    expect(v4Only.addresses, ['172.16.0.2/32']);
+    final cfg = buildSingboxConfig(
+      const [],
+      options: const CoreOptions(
+        unblocker: UnblockerMode.warpOnly,
+        warp: v4Only,
+      ),
+    );
+    expect((cfg['endpoints'] as List).single['address'], ['172.16.0.2/32']);
   });
 }

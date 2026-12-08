@@ -124,6 +124,14 @@ class LoopbackSpeedTestBackend implements SpeedTestBackend {
 const String defaultSpeedTestUrl =
     'https://speed.cloudflare.com/__down?bytes=26214400';
 
+/// Default download endpoints tried in order when [EphemeralCoreSpeedTestBackend]
+/// uses the built-in target — shared proxy exit IPs often hit HTTP 429 on
+/// Cloudflare's speed endpoint, so CacheFly serves as a clean fallback.
+const List<String> defaultSpeedTestUrls = [
+  defaultSpeedTestUrl,
+  'https://cachefly.cachefly.net/10mb.test',
+];
+
 /// The real measurement, milestone M1: for each candidate start an ephemeral
 /// sing-box child process with the minimal single-node config
 /// (`buildNodeTestConfigJson` — one mixed inbound on the private [port]), and
@@ -138,11 +146,17 @@ const String defaultSpeedTestUrl =
 class EphemeralCoreSpeedTestBackend implements SpeedTestBackend {
   const EphemeralCoreSpeedTestBackend({
     this.downloadUrl = defaultSpeedTestUrl,
+    this.downloadUrls,
     this.binary,
     this.trace,
   });
 
   final String downloadUrl;
+
+  /// Optional ordered list of candidate download URLs. When null, a custom
+  /// [downloadUrl] uses only that URL, while the default uses
+  /// [defaultSpeedTestUrls].
+  final List<String>? downloadUrls;
 
   /// Overrides the binary lookup (tests / embedded builds).
   final String? binary;
@@ -228,21 +242,44 @@ class EphemeralCoreSpeedTestBackend implements SpeedTestBackend {
     return false;
   }
 
-  /// GETs [downloadUrl] through the node, capped by the config's byte and
-  /// wall-clock limits. Returns Mb/s — bits per microsecond is exactly that.
+  /// GETs from the candidate URLs through the node, capped by the config's
+  /// byte and wall-clock limits. Returns Mb/s — bits per microsecond is
+  /// exactly that.
   Future<double?> _downloadThrough(SpeedTestConfig config, int port) async {
-    final client = HttpClient();
+    final urls = downloadUrls ??
+        (downloadUrl == defaultSpeedTestUrl
+            ? defaultSpeedTestUrls
+            : [downloadUrl]);
+    for (final url in urls) {
+      final result = await _downloadSingleUrl(url, config, port);
+      if (result != null) return result;
+    }
+    return null;
+  }
+
+  Future<double?> _downloadSingleUrl(
+    String url,
+    SpeedTestConfig config,
+    int port,
+  ) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     client.findProxy = (uri) => 'PROXY 127.0.0.1:$port';
     final watch = Stopwatch();
     try {
-      final request = await client.getUrl(Uri.parse(downloadUrl));
+      final request = await client
+          .getUrl(Uri.parse(url))
+          .timeout(const Duration(seconds: 8));
       final response = await request.close().timeout(
             const Duration(seconds: 10),
           );
-      if (response.statusCode != 200) return null;
+      if (response.statusCode != 200) {
+        trace?.call('download $url returned HTTP ${response.statusCode}');
+        return null;
+      }
       watch.start();
       var bytes = 0;
-      await for (final chunk in response) {
+      final readDeadline = config.timeCap + const Duration(seconds: 5);
+      await for (final chunk in response.timeout(readDeadline)) {
         bytes += chunk.length;
         if (bytes >= config.bytesPerTest || watch.elapsed >= config.timeCap) {
           break;
@@ -254,8 +291,15 @@ class EphemeralCoreSpeedTestBackend implements SpeedTestBackend {
       // node. There is deliberately no minimum DURATION: fast links finish
       // quickly and that is the entire point of the test (found by
       // scripts/smoke_core.dart — a 500 ms floor discarded every fast node).
-      if (bytes < config.bytesPerTest ~/ 4 || bytes < 64 * 1024) return null;
+      if (bytes < config.bytesPerTest ~/ 4 || bytes < 64 * 1024) {
+        trace?.call('download $url too small ($bytes bytes)');
+        return null;
+      }
+      if (watch.elapsedMicroseconds <= 0) return null;
       return bytes * 8 / watch.elapsedMicroseconds;
+    } on Object catch (e) {
+      trace?.call('download $url failed: $e');
+      return null;
     } finally {
       client.close(force: true);
     }
